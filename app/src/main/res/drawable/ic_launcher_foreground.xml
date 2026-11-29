@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Karte zwischen Scan-Ecken, grüne Scanlinie. Alles innerhalb der Safe Zone (Radius 33 um 54,54). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Karte -->
+    <path
+        android:fillColor="#F2ECDA"
+        android:pathData="M43,33 H65 A3,3 0 0 1 68,36 V70 A3,3 0 0 1 65,73 H43 A3,3 0 0 1 40,70 V36 A3,3 0 0 1 43,33 Z" />
+    <!-- Bild -->
+    <path
+        android:fillColor="#7C6BB0"
+        android:pathData="M43,37 H65 V53 H43 Z" />
+    <!-- Textzeilen -->
+    <path
+        android:fillColor="#A79FB8"
+        android:pathData="M43,57 H61 V59 H43 Z M43,61.5 H65 V63.5 H43 Z M43,66 H57 V68 H43 Z" />
+    <!-- Sammlerzeile unten links, die die App liest -->
+    <path
+        android:fillColor="#3FB97F"
+        android:pathData="M43,70 H50 V71.4 H43 Z" />
+    <!-- Scan-Ecken -->
+    <path
+        android:strokeColor="#C9B6FF"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M34,35 V28 H41 M67,28 H74 V35 M34,71 V78 H41 M67,78 H74 V71" />
+    <!-- Scanlinie mit Schein -->
+    <path
+        android:fillColor="#407CF0B4"
+        android:pathData="M31,47 H77 V53 H31 Z" />
+    <path
+        android:strokeColor="#7CF0B4"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M31,50 H77" />
+</vector>

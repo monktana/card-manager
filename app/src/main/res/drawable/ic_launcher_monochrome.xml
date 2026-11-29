@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Für Android-Themen-Icons: nur die Form, die Farbe setzt das System. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeLineJoin="round"
+        android:pathData="M43,33 H65 A3,3 0 0 1 68,36 V70 A3,3 0 0 1 65,73 H43 A3,3 0 0 1 40,70 V36 A3,3 0 0 1 43,33 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M44,38 H64 V46 H44 Z M44,57 H61 V59 H44 Z M44,62 H64 V64 H44 Z" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M34,35 V28 H41 M67,28 H74 V35 M34,71 V78 H41 M67,78 H74 V71 M31,50 H77" />
+</vector>
