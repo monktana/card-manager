@@ -9,6 +9,7 @@ import java.time.LocalDate
  *
  * - `sammlung.txt` ist eine Namen-Datei für `scripts/scryfall/kartentexte.py` und Claude Desktop:
  *   `1 Lightning Bolt (M11) 149`, gruppiert mit `#! Deck: name` / `#! Bulk: name` / `#! Ohne Lagerort`.
+ *   Proxies stehen in einer eigenen Gruppe direkt danach (`#! Deck: name (Proxies)`).
  *   Das Skript schneidet `(SET) Nr` am Zeilenende ab; eine Foil-Markierung dahinter würde das
  *   verhindern. Foil und Sprache stehen deshalb nur in der CSV.
  * - `sammlung.csv` enthält alle Felder und ist wieder importierbar (Trenner `;`).
@@ -19,12 +20,15 @@ object CollectionExport {
 
     val CSV_COLUMNS = listOf(
         "scryfall_id", "oracle_id", "name", "druckname", "set", "set_name", "nr", "sprache",
-        "foil", "anzahl", "art", "lagerort", "bild_url", "hinzugefuegt",
+        "foil", "proxy", "anzahl", "art", "lagerort", "bild_url", "hinzugefuegt",
     )
 
     fun namesFile(entries: List<EntryWithLocation>, date: LocalDate): String = buildString {
         appendLine("# Sammlung (card-scanner), exportiert am $date")
-        appendLine("# ${entries.sumOf { it.entry.quantity }} Karten. Foil und Sprache stehen in sammlung.csv.")
+        val total = entries.sumOf { it.entry.quantity }
+        val proxies = entries.filter { it.entry.proxy }.sumOf { it.entry.quantity }
+        val count = if (proxies > 0) "$total Karten, davon $proxies Proxies" else "$total Karten"
+        appendLine("# $count. Foil und Sprache stehen in sammlung.csv.")
         for ((group, items) in grouped(entries)) {
             appendLine()
             appendLine("#! $group")
@@ -38,12 +42,28 @@ object CollectionExport {
         }
     }
 
-    /** Decks zuerst, dann Bulk, dann ohne Lagerort; jeweils nach Name. */
+    /** Decks zuerst, dann Bulk, dann ohne Lagerort; jeweils nach Name, echte Karten vor Proxies. */
     private fun grouped(entries: List<EntryWithLocation>): List<Pair<String, List<EntryWithLocation>>> =
-        entries.groupBy { it.location }
+        entries.groupBy { it.location to it.entry.proxy }
             .toList()
-            .sortedWith(compareBy({ it.first?.kind?.ordinal ?: Int.MAX_VALUE }, { it.first?.name?.lowercase() }))
-            .map { (location, items) -> (location?.label ?: NO_LOCATION) to items }
+            .sortedWith(
+                compareBy(
+                    { it.first.first?.kind?.ordinal ?: Int.MAX_VALUE },
+                    { it.first.first?.name?.lowercase() },
+                    { it.first.second },
+                ),
+            )
+            .map { (key, items) -> groupLabel(key.first, key.second) to items }
+
+    /** Im Lagerort „Proxies“ sind Proxies der Normalfall; dort werden die echten Karten markiert. */
+    private fun groupLabel(location: StorageLocation?, proxy: Boolean): String {
+        val base = location?.label ?: NO_LOCATION
+        return when {
+            location?.isProxies == true -> if (proxy) base else "$base (echte Karten)"
+            proxy -> "$base (Proxies)"
+            else -> base
+        }
+    }
 
     fun csv(entries: List<EntryWithLocation>): String = buildString {
         appendLine(CSV_COLUMNS.joinToString(";"))
@@ -51,7 +71,8 @@ object CollectionExport {
             val e = item.entry
             val row = listOf(
                 e.scryfallId, e.oracleId.orEmpty(), e.name, e.printedName.orEmpty(), e.setCode, e.setName,
-                e.collectorNumber, e.lang, if (e.foil) "ja" else "nein", e.quantity.toString(),
+                e.collectorNumber, e.lang, if (e.foil) "ja" else "nein", if (e.proxy) "ja" else "nein",
+                e.quantity.toString(),
                 item.location?.kind?.label.orEmpty(), item.location?.name.orEmpty(), e.imageUrl.orEmpty(),
                 Instant.ofEpochMilli(e.addedAt).toString(),
             )
@@ -69,6 +90,7 @@ object CollectionExport {
         val collectorNumber: String,
         val lang: String,
         val foil: Boolean,
+        val proxy: Boolean,
         val quantity: Int,
         val locationKind: LocationKind?,
         val locationName: String?,
@@ -82,7 +104,9 @@ object CollectionExport {
         val rows = parseRows(text.removePrefix("﻿"))
         if (rows.isEmpty()) throw ImportException("Die Datei ist leer.")
         val header = rows.first().map { it.trim() }
-        val missing = CSV_COLUMNS.filter { it !in header && it != "hinzugefuegt" && it != "oracle_id" && it != "bild_url" }
+        // Optional: ältere Exporte haben keine Spalte proxy (alles echt).
+        val optional = setOf("hinzugefuegt", "oracle_id", "bild_url", "proxy")
+        val missing = CSV_COLUMNS.filter { it !in header && it !in optional }
         if (missing.isNotEmpty()) throw ImportException("Spalten fehlen: ${missing.joinToString()}")
         val col = header.withIndex().associate { (i, name) -> name to i }
 
@@ -108,6 +132,7 @@ object CollectionExport {
                 collectorNumber = get("nr"),
                 lang = get("sprache"),
                 foil = get("foil") == "ja",
+                proxy = get("proxy") == "ja",
                 quantity = quantity,
                 locationKind = kind,
                 locationName = get("lagerort").ifEmpty { null }.takeIf { kind != null },

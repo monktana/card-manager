@@ -24,7 +24,11 @@ Lagerort-Art für lose Karten, z. B. eine Box. „Aus Decks“ ist der Bulk-Lage
 _Vermeiden_: Lose, Vorrat
 
 **Eintrag**:
-Eine Zeile der Sammlung: Druckversion + Foil + Lagerort, dazu die Anzahl der Exemplare.
+Eine Zeile der Sammlung: Druckversion + Foil + Proxy + Lagerort, dazu die Anzahl der Exemplare.
+
+**Proxy**:
+Ein Nachdruck statt einer echten Karte. Markierung am Eintrag, die beim Verschieben erhalten bleibt. „Proxies“ ist zugleich der feste Bulk-Lagerort, in dem gescannte Karten automatisch als Proxy gelten.
+_Vermeiden_: Fake, Kopie
 
 **Scan-Sitzung**:
 Ein Dauerscan-Durchlauf mit einem festen Lagerort. Eine Deck-Sitzung kann ein vorhandenes Deck ersetzen oder ergänzen.

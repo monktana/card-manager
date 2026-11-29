@@ -36,6 +36,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Migrationstests lesen die exportierten Schemas.
+    sourceSets {
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    }
 }
 
 // Schema jeder Datenbankversion ins Repo, damit spätere Migrationen geprüft werden können.
@@ -74,4 +79,5 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+    androidTestImplementation("androidx.room:room-testing:2.8.5")
 }

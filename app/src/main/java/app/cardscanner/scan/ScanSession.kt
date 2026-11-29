@@ -12,6 +12,8 @@ data class ScanSession(
     val locationId: Long?,
     val locationLabel: String,
     val foil: Boolean,
+    /** Proxy-Modus: alles in dieser Sitzung gilt als Proxy (fest an im Lagerort „Proxies“). */
+    val proxy: Boolean = false,
     /** „Deck ersetzen“: Beim Beenden bleibt im Deck nur, was gescannt wurde. */
     val replaceDeck: Boolean,
     /** Stand des Decks beim Start (nur bei [replaceDeck]). */
@@ -43,6 +45,7 @@ data class ScanSession(
         put("locationId", locationId ?: JSONObject.NULL)
         put("locationLabel", locationLabel)
         put("foil", foil)
+        put("proxy", proxy)
         put("replaceDeck", replaceDeck)
         put("before", before.toJson())
         put("scanned", scanned.toJson())
@@ -57,6 +60,7 @@ data class ScanSession(
                 locationId = if (json.isNull("locationId")) null else json.getLong("locationId"),
                 locationLabel = json.getString("locationLabel"),
                 foil = json.getBoolean("foil"),
+                proxy = json.optBoolean("proxy", false),
                 replaceDeck = json.getBoolean("replaceDeck"),
                 before = json.getJSONObject("before").toCounts(),
                 scanned = json.getJSONObject("scanned").toCounts(),

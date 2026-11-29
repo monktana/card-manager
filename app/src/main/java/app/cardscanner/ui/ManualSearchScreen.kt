@@ -98,8 +98,8 @@ fun ManualSearchScreen(viewModel: SearchViewModel, onClose: () -> Unit) {
             locations = locations,
             location = location,
             onLocationChange = { location = it },
-            onAdd = { count, foil ->
-                viewModel.add(card, count, foil, location)
+            onAdd = { count, foil, proxy ->
+                viewModel.add(card, count, foil, proxy, location)
                 adding = null
             },
             onDismiss = { adding = null },
@@ -133,11 +133,13 @@ private fun AddSheet(
     locations: List<StorageLocation>,
     location: LocationChoice,
     onLocationChange: (LocationChoice) -> Unit,
-    onAdd: (count: Int, foil: Boolean) -> Unit,
+    onAdd: (count: Int, foil: Boolean, proxy: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var count by remember { mutableStateOf(1) }
     var foil by remember { mutableStateOf(false) }
+    // Im Lagerort „Proxies“ ist Proxy voreingestellt; ein Wechsel des Lagerorts setzt den Vorschlag neu.
+    var proxy by remember(location.isProxies) { mutableStateOf(location.isProxies) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
@@ -158,9 +160,14 @@ private fun AddSheet(
                 Text("Foil", Modifier.weight(1f))
                 Switch(checked = foil, onCheckedChange = { foil = it })
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Proxy", Modifier.weight(1f))
+                Switch(checked = proxy, onCheckedChange = { proxy = it })
+            }
             LocationField(location, locations, onLocationChange)
+            RealCardToProxiesHint(location, proxy)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = { onAdd(count, foil) }, modifier = Modifier.fillMaxWidth()) { Text("Hinzufügen") }
+            Button(onClick = { onAdd(count, foil, proxy) }, modifier = Modifier.fillMaxWidth()) { Text("Hinzufügen") }
         }
     }
 }

@@ -180,3 +180,17 @@ fun LanguageChoice(lang: String, onChange: (String) -> Unit) {
 
 @Composable
 fun SpacerW(width: Dp) = Spacer(Modifier.width(width))
+
+/** Warnt, wenn eine echte Karte in den Lagerort „Proxies“ soll; sie wird dabei nicht zum Proxy. */
+@Composable
+fun RealCardToProxiesHint(target: LocationChoice, proxy: Boolean) {
+    if (target.isProxies && !proxy) {
+        Text(
+            "Achtung: Das ist eine echte Karte, kein Proxy. Sie landet im Lagerort Proxies, bleibt aber als echt " +
+                "markiert. Ist es ein Proxy, schalte „Proxy“ ein.",
+            color = Color(0xFFFFB74D),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(vertical = 4.dp),
+        )
+    }
+}

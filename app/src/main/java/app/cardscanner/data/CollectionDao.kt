@@ -28,8 +28,11 @@ interface CollectionDao {
     suspend fun entriesIn(locationId: Long): List<CollectionEntry>
 
     // "IS" statt "=", damit auch "ohne Lagerort" (NULL) passt.
-    @Query("SELECT * FROM entries WHERE scryfallId = :scryfallId AND foil = :foil AND locationId IS :locationId LIMIT 1")
-    suspend fun findSame(scryfallId: String, foil: Boolean, locationId: Long?): CollectionEntry?
+    @Query(
+        "SELECT * FROM entries WHERE scryfallId = :scryfallId AND foil = :foil AND proxy = :proxy " +
+            "AND locationId IS :locationId LIMIT 1",
+    )
+    suspend fun findSame(scryfallId: String, foil: Boolean, proxy: Boolean, locationId: Long?): CollectionEntry?
 
     @Query("SELECT * FROM entries")
     suspend fun allEntries(): List<CollectionEntry>

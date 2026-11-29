@@ -85,6 +85,7 @@ class ScanController(
 
     init {
         _state.update { it.copy(session = sessions.load()) }
+        scope.launch { repository.ensureProxyLocation() }
         val loader = SetCatalogLoader(File(context.filesDir, "sets.txt"), scryfall)
         scope.launch {
             setCatalog = withContext(Dispatchers.IO) { loader.load() }
@@ -94,17 +95,25 @@ class ScanController(
 
     // --- Sitzung -------------------------------------------------------------------------
 
-    fun start(location: LocationChoice, foil: Boolean, replaceDeck: Boolean) {
+    /** Im Lagerort „Proxies“ ist der Proxy-Modus immer an. */
+    fun start(location: LocationChoice, foil: Boolean, proxy: Boolean, replaceDeck: Boolean) {
         scope.launch {
             val locationId = repository.resolve(location)
             val before = if (replaceDeck && locationId != null) repository.quantitiesIn(locationId) else emptyMap()
             analysisExecutor.execute { tracker.reset() }
-            setSession(ScanSession(locationId, location.label, foil, replaceDeck, before))
+            setSession(
+                ScanSession(
+                    locationId, location.label, foil, proxy = proxy || location.isProxies,
+                    replaceDeck = replaceDeck, before = before,
+                ),
+            )
             _state.update { it.copy(message = null, phase = ScanPhase.Waiting) }
         }
     }
 
     fun setFoil(foil: Boolean) = updateSession { it.copy(foil = foil) }
+
+    fun setProxy(proxy: Boolean) = updateSession { it.copy(proxy = proxy) }
 
     fun finish() {
         scope.launch {
@@ -134,6 +143,14 @@ class ScanController(
         val count = _state.value.session?.scanned?.get(entryId) ?: return@launch
         repository.removeCopies(entryId, count)
         updateSession { it.withScan(entryId, -count) }
+    }
+
+    /** Schaltet Proxy nur für die in dieser Sitzung gescannten Exemplare um. */
+    fun toggleProxy(entry: CollectionEntry) = scope.launch {
+        val count = _state.value.session?.scanned?.get(entry.id) ?: return@launch
+        val target = repository.moveCopies(entry.id, count, entry.foil, entry.locationId, proxy = !entry.proxy)
+            ?: return@launch
+        updateSession { it.moved(entry.id, target) }
     }
 
     /** Schaltet Foil nur für die in dieser Sitzung gescannten Exemplare um. */
@@ -212,7 +229,7 @@ class ScanController(
             val session = _state.value.session ?: return@launch
             val outcome = when (result) {
                 is LookupResult.Found -> {
-                    val entryId = repository.addCopies(result.card, session.foil, session.locationId)
+                    val entryId = repository.addCopies(result.card, session.foil, session.locationId, proxy = session.proxy)
                     updateSession { it.withScan(entryId, 1) }
                     feedback.hit()
                     ScanPhase.Counted(result.card.printedName ?: result.card.name, entryId)

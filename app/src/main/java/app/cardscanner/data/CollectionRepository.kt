@@ -5,7 +5,7 @@ import app.cardscanner.ScryfallCard
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Schreibzugriffe auf die Sammlung. Gleiche Einträge (Druckversion + Foil + Lagerort) werden
+ * Schreibzugriffe auf die Sammlung. Gleiche Einträge (Druckversion + Foil + Proxy + Lagerort) werden
  * zusammengeführt, statt doppelt angelegt.
  */
 class CollectionRepository(
@@ -18,16 +18,16 @@ class CollectionRepository(
     val locations: Flow<List<StorageLocation>> = dao.observeLocations()
 
     /** Fügt Exemplare hinzu; gibt es den Eintrag schon, steigt nur die Anzahl. */
-    suspend fun addCopies(card: ScryfallCard, foil: Boolean, locationId: Long?, count: Int = 1): Long {
+    suspend fun addCopies(card: ScryfallCard, foil: Boolean, locationId: Long?, count: Int = 1, proxy: Boolean = false): Long {
         require(count > 0)
         return db.withTransaction {
             val now = clock()
-            val same = dao.findSame(card.id, foil, locationId)
+            val same = dao.findSame(card.id, foil, proxy, locationId)
             if (same != null) {
                 dao.update(same.copy(quantity = same.quantity + count, updatedAt = now))
                 same.id
             } else {
-                dao.insert(card.toEntry(foil, locationId, count, now))
+                dao.insert(card.toEntry(foil, proxy, locationId, count, now))
             }
         }
     }
@@ -37,6 +37,7 @@ class CollectionRepository(
      * anderen Eintrag (z. B. Foil umgeschaltet), werden beide zusammengeführt.
      *
      * @param card neue Druckversion, wenn die Sprache geändert wurde, sonst null
+     * @param proxy neuer Proxy-Wert, null lässt ihn unverändert
      */
     suspend fun saveEntry(
         entryId: Long,
@@ -44,6 +45,7 @@ class CollectionRepository(
         foil: Boolean,
         locationId: Long?,
         card: ScryfallCard? = null,
+        proxy: Boolean? = null,
     ) = db.withTransaction {
         val original = dao.entry(entryId) ?: return@withTransaction
         if (quantity <= 0) {
@@ -52,8 +54,8 @@ class CollectionRepository(
         }
         val now = clock()
         val updated = (card?.let { original.withCard(it) } ?: original)
-            .copy(quantity = quantity, foil = foil, locationId = locationId, updatedAt = now)
-        val other = dao.findSame(updated.scryfallId, updated.foil, updated.locationId)
+            .copy(quantity = quantity, foil = foil, proxy = proxy ?: original.proxy, locationId = locationId, updatedAt = now)
+        val other = dao.findSame(updated.scryfallId, updated.foil, updated.proxy, updated.locationId)
             ?.takeIf { it.id != original.id }
         if (other != null) {
             dao.update(other.copy(quantity = other.quantity + quantity, updatedAt = now))
@@ -70,23 +72,33 @@ class CollectionRepository(
         dao.entriesIn(locationId).associate { it.id to it.quantity }
 
     /**
-     * Verschiebt [count] Exemplare eines Eintrags in einen anderen (Foil, Lagerort). Der alte
-     * Eintrag wird gelöscht, wenn nichts übrig bleibt. Gibt die ID des Ziel-Eintrags zurück.
+     * Verschiebt [count] Exemplare eines Eintrags in einen anderen (Foil, Proxy, Lagerort). Der
+     * alte Eintrag wird gelöscht, wenn nichts übrig bleibt. Gibt die ID des Ziel-Eintrags zurück.
+     *
+     * @param proxy neuer Proxy-Wert; null behält ihn, auch beim Wechsel des Lagerorts
      */
-    suspend fun moveCopies(entryId: Long, count: Int, foil: Boolean, locationId: Long?): Long? =
+    suspend fun moveCopies(entryId: Long, count: Int, foil: Boolean, locationId: Long?, proxy: Boolean? = null): Long? =
         db.withTransaction {
             val source = dao.entry(entryId) ?: return@withTransaction null
             val moved = count.coerceIn(0, source.quantity)
             if (moved == 0) return@withTransaction null
-            if (source.foil == foil && source.locationId == locationId) return@withTransaction source.id
+            val targetProxy = proxy ?: source.proxy
+            if (source.foil == foil && source.proxy == targetProxy && source.locationId == locationId) {
+                return@withTransaction source.id
+            }
             val now = clock()
             removeFrom(source, moved, now)
-            val target = dao.findSame(source.scryfallId, foil, locationId)
+            val target = dao.findSame(source.scryfallId, foil, targetProxy, locationId)
             if (target != null) {
                 dao.update(target.copy(quantity = target.quantity + moved, updatedAt = now))
                 target.id
             } else {
-                dao.insert(source.copy(id = 0, foil = foil, locationId = locationId, quantity = moved, addedAt = now, updatedAt = now))
+                dao.insert(
+                    source.copy(
+                        id = 0, foil = foil, proxy = targetProxy, locationId = locationId,
+                        quantity = moved, addedAt = now, updatedAt = now,
+                    ),
+                )
             }
         }
 
@@ -120,7 +132,7 @@ class CollectionRepository(
                 if (new == 0) dao.delete(entry) else dao.update(entry.copy(quantity = new, updatedAt = now))
                 if (removed > 0) {
                     val bulkId = (removedBulk ?: location(LocationKind.BULK, FROM_DECKS).also { removedBulk = it }).id
-                    val target = dao.findSame(entry.scryfallId, entry.foil, bulkId)
+                    val target = dao.findSame(entry.scryfallId, entry.foil, entry.proxy, bulkId)
                     if (target != null) {
                         dao.update(target.copy(quantity = target.quantity + removed, updatedAt = now))
                     } else {
@@ -152,7 +164,7 @@ class CollectionRepository(
             } else {
                 null
             }
-            val same = dao.findSame(row.scryfallId, row.foil, locationId)
+            val same = dao.findSame(row.scryfallId, row.foil, row.proxy, locationId)
             if (same != null) {
                 dao.update(same.copy(quantity = same.quantity + row.quantity, updatedAt = now))
             } else {
@@ -161,7 +173,7 @@ class CollectionRepository(
                         scryfallId = row.scryfallId, oracleId = row.oracleId, name = row.name,
                         printedName = row.printedName, setCode = row.setCode, setName = row.setName,
                         collectorNumber = row.collectorNumber, lang = row.lang, imageUrl = row.imageUrl,
-                        foil = row.foil, locationId = locationId, quantity = row.quantity,
+                        foil = row.foil, proxy = row.proxy, locationId = locationId, quantity = row.quantity,
                         addedAt = now, updatedAt = now,
                     ),
                 )
@@ -185,14 +197,21 @@ class CollectionRepository(
         data object Done : RenameResult
         /** Es gibt schon einen Lagerort mit Art und Name; mit merge = true zusammenführen. */
         data class Conflict(val existing: StorageLocation) : RenameResult
+        /** Der feste Lagerort „Proxies“ lässt sich weder umbenennen noch als Ziel verwenden. */
+        data object Reserved : RenameResult
     }
+
+    /** Legt den festen Lagerort „Bulk: Proxies“ an, falls er fehlt. */
+    suspend fun ensureProxyLocation(): StorageLocation = location(LocationKind.BULK, PROXIES)
 
     /** Benennt einen Lagerort um oder ändert seine Art. Kollidiert das mit einem anderen, wird nur bei [merge] zusammengeführt. */
     suspend fun renameLocation(id: Long, kind: LocationKind, name: String, merge: Boolean = false): RenameResult {
         val trimmed = name.trim()
         require(trimmed.isNotEmpty())
+        if (StorageLocation(kind = kind, name = trimmed).isProxies) return RenameResult.Reserved
         return db.withTransaction {
             val location = dao.locationById(id) ?: return@withTransaction RenameResult.Done
+            if (location.isProxies) return@withTransaction RenameResult.Reserved
             val other = dao.findLocation(kind, trimmed)?.takeIf { it.id != id }
             when {
                 other == null -> {
@@ -213,6 +232,7 @@ class CollectionRepository(
     suspend fun deleteLocation(id: Long, targetLocationId: Long?) = db.withTransaction {
         val location = dao.locationById(id) ?: return@withTransaction
         require(targetLocationId != id)
+        require(!location.isProxies) { "Der Lagerort Proxies ist fest und lässt sich nicht löschen." }
         moveAllEntries(fromLocationId = id, toLocationId = targetLocationId)
         dao.deleteLocation(location)
     }
@@ -221,7 +241,7 @@ class CollectionRepository(
     private suspend fun moveAllEntries(fromLocationId: Long, toLocationId: Long?) {
         val now = clock()
         for (entry in dao.entriesIn(fromLocationId)) {
-            val same = dao.findSame(entry.scryfallId, entry.foil, toLocationId)
+            val same = dao.findSame(entry.scryfallId, entry.foil, entry.proxy, toLocationId)
             if (same != null) {
                 dao.update(same.copy(quantity = same.quantity + entry.quantity, updatedAt = now))
                 dao.delete(entry)
@@ -244,13 +264,16 @@ class CollectionRepository(
     companion object {
         /** Bulk-Lagerort für Karten, die beim Neuscannen aus einem Deck gefallen sind. */
         const val FROM_DECKS = "Aus Decks"
+
+        /** Fester Bulk-Lagerort; was dort gescannt wird, ist automatisch Proxy. */
+        const val PROXIES = "Proxies"
     }
 
-    private fun ScryfallCard.toEntry(foil: Boolean, locationId: Long?, quantity: Int, now: Long) =
+    private fun ScryfallCard.toEntry(foil: Boolean, proxy: Boolean, locationId: Long?, quantity: Int, now: Long) =
         CollectionEntry(
             scryfallId = id, oracleId = oracleId, name = name, printedName = printedName,
             setCode = setCode, setName = setName, collectorNumber = collectorNumber, lang = lang,
-            imageUrl = imageUrl, foil = foil, locationId = locationId, quantity = quantity,
+            imageUrl = imageUrl, foil = foil, proxy = proxy, locationId = locationId, quantity = quantity,
             addedAt = now, updatedAt = now,
         )
 

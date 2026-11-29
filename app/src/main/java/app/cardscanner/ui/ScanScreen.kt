@@ -77,7 +77,7 @@ fun ScanTab(controller: ScanController, locations: List<StorageLocation>, owner:
     val state by controller.state.collectAsState()
     val session = state.session
     if (session == null) {
-        SessionStartScreen(locations) { location, foil, replace -> controller.start(location, foil, replace) }
+        SessionStartScreen(locations) { location, foil, proxy, replace -> controller.start(location, foil, proxy, replace) }
     } else {
         // Wurde der Lagerort inzwischen umbenannt, den aktuellen Namen zeigen.
         val label = locations.find { it.id == session.locationId }?.label ?: session.locationLabel
@@ -88,10 +88,11 @@ fun ScanTab(controller: ScanController, locations: List<StorageLocation>, owner:
 @Composable
 private fun SessionStartScreen(
     locations: List<StorageLocation>,
-    onStart: (LocationChoice, foil: Boolean, replaceDeck: Boolean) -> Unit,
+    onStart: (LocationChoice, foil: Boolean, proxy: Boolean, replaceDeck: Boolean) -> Unit,
 ) {
     var location by remember { mutableStateOf<LocationChoice>(LocationChoice.None) }
     var foil by remember { mutableStateOf(false) }
+    var proxy by remember { mutableStateOf(false) }
     var replace by remember { mutableStateOf(false) }
     val existingDeck = (location as? LocationChoice.Existing)?.location?.kind == LocationKind.DECK
 
@@ -127,8 +128,20 @@ private fun SessionStartScreen(
             }
             Switch(checked = foil, onCheckedChange = { foil = it })
         }
+        // Im Lagerort „Proxies“ ist alles Proxy; der Schalter ist dann fest an.
+        val proxiesLocation = location.isProxies
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Proxy-Modus")
+                Text(
+                    if (proxiesLocation) "Im Lagerort Proxies ist alles Proxy" else "Alles in dieser Sitzung gilt als Proxy",
+                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                )
+            }
+            Switch(checked = proxy || proxiesLocation, enabled = !proxiesLocation, onCheckedChange = { proxy = it })
+        }
         Spacer(Modifier.height(8.dp))
-        Button(onClick = { onStart(location, foil, replace && existingDeck) }, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { onStart(location, foil, proxy || proxiesLocation, replace && existingDeck) }, modifier = Modifier.fillMaxWidth()) {
             Text("Scannen starten")
         }
     }
@@ -176,6 +189,8 @@ private fun ScanSessionScreen(controller: ScanController, session: ScanSession, 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(selected = session.foil, onClick = { controller.setFoil(!session.foil) }, label = { Text("Foil") })
                 SpacerW(8.dp)
+                FilterChip(selected = session.proxy, onClick = { controller.setProxy(!session.proxy) }, label = { Text("Proxy") })
+                SpacerW(8.dp)
                 FilterChip(
                     selected = torch,
                     onClick = {
@@ -205,6 +220,7 @@ private fun ScanSessionScreen(controller: ScanController, session: ScanSession, 
                         onPlus = { controller.increment(entry.id) },
                         onMinus = { controller.decrement(entry.id) },
                         onFoil = { controller.toggleFoil(entry) },
+                        onProxy = { controller.toggleProxy(entry) },
                         onDiscard = { controller.discard(entry.id) },
                     )
                     HorizontalDivider()
@@ -294,6 +310,7 @@ private fun RecentRow(
     onPlus: () -> Unit,
     onMinus: () -> Unit,
     onFoil: () -> Unit,
+    onProxy: () -> Unit,
     onDiscard: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -305,8 +322,12 @@ private fun RecentRow(
                 "${entry.setCode.uppercase()} ${entry.collectorNumber} · ${entry.lang.uppercase()}",
                 style = MaterialTheme.typography.bodySmall, color = Color.Gray,
             )
+            Row {
+                FilterChip(selected = entry.foil, onClick = onFoil, label = { Text("Foil", fontSize = 12.sp) })
+                SpacerW(6.dp)
+                FilterChip(selected = entry.proxy, onClick = onProxy, label = { Text("Proxy", fontSize = 12.sp) })
+            }
         }
-        FilterChip(selected = entry.foil, onClick = onFoil, label = { Text("Foil", fontSize = 12.sp) })
         TextButton(onClick = onMinus) { Text("−") }
         Text("$count")
         TextButton(onClick = onPlus) { Text("+") }

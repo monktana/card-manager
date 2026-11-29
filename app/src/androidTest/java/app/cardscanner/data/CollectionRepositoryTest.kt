@@ -244,6 +244,81 @@ class CollectionRepositoryTest {
         assertTrue(entries().all { it.locationId == null })
     }
 
+    // --- Proxies --------------------------------------------------------------------------
+
+    @Test
+    fun proxyUndEchteKarteSindGetrennteEintraege() = runTest {
+        repo.addCopies(boltEn, foil = false, locationId = null)
+        repo.addCopies(boltEn, foil = false, locationId = null, proxy = true)
+        repo.addCopies(boltEn, foil = false, locationId = null, proxy = true)
+        val all = entries()
+        assertEquals(2, all.size)
+        assertEquals(2, all.single { it.proxy }.quantity)
+        assertEquals(1, all.single { !it.proxy }.quantity)
+    }
+
+    @Test
+    fun proxyBleibtBeimVerschiebenErhalten() = runTest {
+        val proxies = repo.ensureProxyLocation()
+        val deck = repo.location(LocationKind.DECK, "vivi-ornitier")
+        val id = repo.addCopies(boltEn, foil = false, locationId = proxies.id, count = 2, proxy = true)
+        val moved = repo.moveCopies(id, count = 1, foil = false, locationId = deck.id)!!
+        assertTrue(entries().single { it.id == moved }.proxy)
+
+        // Lagerort im Bearbeiten-Dialog ändern: Proxy bleibt.
+        repo.saveEntry(id, quantity = 1, foil = false, locationId = deck.id)
+        val all = entries()
+        assertEquals(1, all.size)
+        assertEquals(2, all.single().quantity)
+        assertTrue(all.single().proxy)
+    }
+
+    @Test
+    fun echteKarteNachProxiesBleibtEcht() = runTest {
+        val proxies = repo.ensureProxyLocation()
+        val id = repo.addCopies(boltEn, foil = false, locationId = null)
+        repo.moveCopies(id, count = 1, foil = false, locationId = proxies.id)
+        val entry = entries().single()
+        assertEquals(proxies.id, entry.locationId)
+        assertTrue(!entry.proxy)
+    }
+
+    @Test
+    fun proxyLagerortIstGeschuetzt() = runTest {
+        val proxies = repo.ensureProxyLocation()
+        assertEquals(proxies.id, repo.ensureProxyLocation().id)
+        assertEquals(CollectionRepository.RenameResult.Reserved, repo.renameLocation(proxies.id, LocationKind.BULK, "Andere"))
+        val box = repo.location(LocationKind.BULK, "Box 1")
+        assertEquals(CollectionRepository.RenameResult.Reserved, repo.renameLocation(box.id, LocationKind.BULK, "Proxies", merge = true))
+        try {
+            repo.deleteLocation(proxies.id, targetLocationId = null)
+            throw AssertionError("Löschen hätte abgelehnt werden müssen")
+        } catch (expected: IllegalArgumentException) {
+        }
+        assertEquals(2, repo.locationStats.first().size)
+    }
+
+    @Test
+    fun proxyUeberstehtExportUndImport() = runTest {
+        repo.addCopies(boltEn, foil = true, locationId = null, proxy = true)
+        val rows = CollectionExport.parseCsv(CollectionExport.csv(repo.entries.first()))
+        repo.import(rows, replace = true)
+        val entry = entries().single()
+        assertTrue(entry.proxy)
+        assertTrue(entry.foil)
+    }
+
+    @Test
+    fun deckErsetzenVerschiebtProxiesAlsProxies() = runTest {
+        val deck = repo.location(LocationKind.DECK, "zwerge")
+        repo.addCopies(boltEn, foil = false, locationId = deck.id, proxy = true)
+        val before = repo.quantitiesIn(deck.id)
+        repo.finishDeckReplace(deck.id, before, scanned = emptyMap())
+        val removed = repo.entries.first().single()
+        assertEquals(CollectionRepository.FROM_DECKS, removed.location?.name)
+        assertTrue(removed.entry.proxy)
+    }
+
     @Test
     fun mehrereEintraegeLoeschen() = runTest {
         val a = repo.addCopies(boltEn, foil = false, locationId = null, count = 3)

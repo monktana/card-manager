@@ -8,6 +8,14 @@ import app.cardscanner.data.StorageLocation
 sealed interface LocationChoice {
     val label: String
 
+    /** Der feste Lagerort „Bulk: Proxies“ (vorhanden oder gerade neu getippt). */
+    val isProxies: Boolean
+        get() = when (this) {
+            None -> false
+            is Existing -> location.isProxies
+            is New -> StorageLocation(kind = kind, name = name.trim()).isProxies
+        }
+
     data object None : LocationChoice {
         override val label = "Ohne Lagerort"
     }

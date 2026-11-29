@@ -1,5 +1,6 @@
 package app.cardscanner.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -23,10 +24,13 @@ data class StorageLocation(
     val name: String,
 ) {
     val label get() = "${kind.label}: $name"
+
+    /** Der feste Lagerort „Bulk: Proxies“. */
+    val isProxies get() = kind == LocationKind.BULK && name == CollectionRepository.PROXIES
 }
 
 /**
- * Ein Eintrag der Sammlung: Druckversion + Foil + Lagerort, dazu die Anzahl.
+ * Ein Eintrag der Sammlung: Druckversion + Foil + Proxy + Lagerort, dazu die Anzahl.
  * Die Kartendaten werden beim Hinzufügen mitgespeichert, damit Liste und Export offline gehen.
  */
 @Entity(
@@ -39,7 +43,7 @@ data class StorageLocation(
             onDelete = ForeignKey.SET_NULL,
         ),
     ],
-    indices = [Index("locationId"), Index(value = ["scryfallId", "foil", "locationId"])],
+    indices = [Index("locationId"), Index(value = ["scryfallId", "foil", "proxy", "locationId"])],
 )
 data class CollectionEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -53,6 +57,8 @@ data class CollectionEntry(
     val lang: String,
     val imageUrl: String?,
     val foil: Boolean,
+    /** Nachdruck statt echter Karte. Bleibt beim Verschieben erhalten (seit Datenbankversion 2). */
+    @ColumnInfo(defaultValue = "0") val proxy: Boolean = false,
     val locationId: Long?,
     val quantity: Int,
     val addedAt: Long,

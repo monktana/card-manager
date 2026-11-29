@@ -27,6 +27,7 @@ Android-App (nur Pixel 9, nur privat) zum Scannen von Magic-Karten in einer Hand
 - **Diagnose-Ansicht** (ausgeblendet, langes Drücken auf den Lagerort-Namen in der laufenden Scan-Sitzung): Rohtext, „Nicht erkannt: Bild speichern“, `treffer.csv`. Werkzeug zum Verbessern des Parsers.
 
 - **Scan-Sitzung:** Startbildschirm (Lagerort, Foil-Modus, bei vorhandenem Deck Ergänzen/Ersetzen), dann erst die Kamera. Jeder Treffer wird sofort gespeichert. Die Sitzung liegt in `session.json` und übersteht einen Neustart der App. „Nicht erkannt“ kommt nach 3 s mit Text (mindestens 4 Zeilen) ohne Set und Nummer. Eine Statusleiste über der Kamera zeigt immer, was der Scanner tut.
+- **Proxies (29.11.2026):** „Proxy“ gehört wie Foil zur Identität eines Eintrags; echte Karte und Proxy derselben Druckversion werden nie zusammengeführt. Setzen lässt es sich überall wie Foil (Proxy-Modus beim Scan-Start, Chip in den letzten Scans, Bearbeiten, manuelles Hinzufügen). Der feste Lagerort *Bulk: Proxies* wird automatisch angelegt und lässt sich weder umbenennen noch löschen. Was dort gescannt wird, ist automatisch Proxy. Beim Verschieben bleibt Proxy erhalten. Eine echte Karte, die nach *Proxies* soll, bleibt echt, und die App zeigt dazu einen Hinweis. Export: CSV-Spalte `proxy`, in der `.txt` eigene Gruppen `#! <Lagerort> (Proxies)` bzw. in *Proxies* `(echte Karten)`. Datenbankversion 2 mit Migration, alle vorhandenen Karten gelten als echt.
 - **Gleiche Karte hintereinander:** Sven schiebt Karten in der Halterung auf einen Stapel, das Fach ist erst leer, wenn er den Stapel entnimmt. Dieselbe Druckversion zählt automatisch erst nach leerem Fach erneut. Für eine nachgeschobene gleiche Karte gibt es „+1“ in der grünen Statusleiste. Bewusst keine Bewegungserkennung, weil sie unbemerkt doppelt zählen könnte.
 
 ## Reihenfolge
@@ -38,5 +39,7 @@ Android-App (nur Pixel 9, nur privat) zum Scannen von Magic-Karten in einer Hand
 ## Bauen
 
 Android Studio installiert Sven selbst. Gebaut wird per Gradle auf der Kommandozeile, installiert per `adb install` über Wireless-Debugging aufs Pixel 9.
+
+Datenbankänderungen brauchen eine Migration (`AppDatabase`) und einen Test in `MigrationTest`. Vor dem Installieren einer Version mit neuer Datenbankversion die App-Daten vom Pixel sichern (`adb exec-out "run-as app.cardscanner tar -cf - databases files"`).
 
 Debug-Builds werden mit `app/debug.keystore` aus dem Repo signiert, damit Builds vom Mac und von Windows einander per `adb install -r` ersetzen können. Den Schlüssel nicht ersetzen, sonst muss die App deinstalliert werden und ihre Daten gehen verloren.

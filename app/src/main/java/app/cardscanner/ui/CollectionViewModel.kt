@@ -42,6 +42,7 @@ class CollectionViewModel(
         item: EntryWithLocation,
         quantity: Int,
         foil: Boolean,
+        proxy: Boolean,
         lang: String,
         location: LocationChoice,
         onDone: () -> Unit,
@@ -58,7 +59,7 @@ class CollectionViewModel(
             } else {
                 null
             }
-            repository.saveEntry(entry.id, quantity, foil, repository.resolve(location), card)
+            repository.saveEntry(entry.id, quantity, foil, repository.resolve(location), card, proxy)
             error.value = null
             onDone()
         }
@@ -101,6 +102,7 @@ class CollectionViewModel(
         name: String,
         merge: Boolean,
         onConflict: (StorageLocation) -> Unit,
+        onReserved: () -> Unit,
         onDone: () -> Unit,
     ) {
         if (name.isBlank()) return
@@ -108,6 +110,7 @@ class CollectionViewModel(
             when (val result = repository.renameLocation(id, kind, name, merge)) {
                 CollectionRepository.RenameResult.Done -> onDone()
                 is CollectionRepository.RenameResult.Conflict -> onConflict(result.existing)
+                CollectionRepository.RenameResult.Reserved -> onReserved()
             }
         }
     }

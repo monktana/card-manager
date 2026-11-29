@@ -199,6 +199,7 @@ private fun EntryRow(
                     "${e.setCode.uppercase()} ${e.collectorNumber}",
                     e.lang.uppercase(),
                     "Foil".takeIf { e.foil },
+                    "Proxy".takeIf { e.proxy },
                     item.location?.label,
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
@@ -228,7 +229,10 @@ private fun MoveDialog(
         title = { Text("Exemplare verschieben") },
         text = {
             Column {
-                Text("${e.printedName ?: e.name} · ${e.setCode.uppercase()} ${e.collectorNumber}" + if (e.foil) " · Foil" else "")
+                Text(
+                    "${e.printedName ?: e.name} · ${e.setCode.uppercase()} ${e.collectorNumber}" +
+                        (if (e.foil) " · Foil" else "") + (if (e.proxy) " · Proxy" else ""),
+                )
                 Text("Von: ${current.label} (${e.quantity} Stück)", color = Color.Gray)
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,6 +240,7 @@ private fun MoveDialog(
                     QuantityStepper(count, { count = it }, min = 1, max = e.quantity)
                 }
                 LocationField(target, locations) { target = it }
+                RealCardToProxiesHint(target, e.proxy)
             }
         },
         confirmButton = {
@@ -259,6 +264,7 @@ private fun EditEntrySheet(
     val e = item.entry
     var quantity by remember { mutableStateOf(e.quantity) }
     var foil by remember { mutableStateOf(e.foil) }
+    var proxy by remember { mutableStateOf(e.proxy) }
     var lang by remember { mutableStateOf(e.lang) }
     var location by remember { mutableStateOf(LocationChoice.of(item.location)) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -289,11 +295,17 @@ private fun EditEntrySheet(
                 Text("Foil", Modifier.weight(1f))
                 Switch(checked = foil, onCheckedChange = { foil = it })
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Proxy", Modifier.weight(1f))
+                Switch(checked = proxy, onCheckedChange = { proxy = it })
+            }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
                 Text("Sprache", Modifier.weight(1f))
                 LanguageChoice(lang) { lang = it }
             }
             LocationField(location, locations) { location = it }
+            // Nur warnen, wenn der Lagerort auf Proxies wechselt, nicht bei Karten, die schon dort liegen.
+            if (location != LocationChoice.of(item.location)) RealCardToProxiesHint(location, proxy)
             TextButton(onClick = { moving = true }) { Text("Exemplare verschieben …") }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(16.dp))
@@ -302,7 +314,7 @@ private fun EditEntrySheet(
                     Button(onClick = { viewModel.delete(item, onDismiss) }) { Text("Wirklich löschen") }
                     OutlinedButton(onClick = { confirmDelete = false }) { Text("Nein") }
                 } else {
-                    Button(onClick = { viewModel.save(item, quantity, foil, lang, location, onDismiss) }) { Text("Speichern") }
+                    Button(onClick = { viewModel.save(item, quantity, foil, proxy, lang, location, onDismiss) }) { Text("Speichern") }
                     OutlinedButton(onClick = { confirmDelete = true }) { Text("Löschen") }
                 }
             }

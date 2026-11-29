@@ -65,12 +65,16 @@ fun LocationsScreen(viewModel: CollectionViewModel, activeSessionLocationId: Lon
             LazyColumn(Modifier.fillMaxSize()) {
                 items(stats, key = { it.location.id }) { s ->
                     Column(
-                        Modifier.fillMaxWidth().clickable { editing = s }.padding(horizontal = 16.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth()
+                            // Der feste Lagerort „Proxies“ lässt sich nicht bearbeiten.
+                            .clickable(enabled = !s.location.isProxies) { editing = s }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
                         Text(s.location.label, fontWeight = FontWeight.Bold)
                         Text(
                             "${s.cardCount} Karten · ${s.entryCount} Einträge" +
-                                if (s.location.id == activeSessionLocationId) " · laufende Scan-Sitzung" else "",
+                                (if (s.location.isProxies) " · fester Lagerort, alles hier gilt als Proxy" else "") +
+                                (if (s.location.id == activeSessionLocationId) " · laufende Scan-Sitzung" else ""),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.Gray,
                         )
@@ -123,12 +127,14 @@ private fun EditLocationDialog(
     var kind by remember { mutableStateOf(location.kind) }
     var name by remember { mutableStateOf(location.name) }
     var conflict by remember { mutableStateOf<StorageLocation?>(null) }
+    var reserved by remember { mutableStateOf(false) }
     // Ziel für die Karten beim Löschen; null = ohne Lagerort.
     var target by remember { mutableStateOf<StorageLocation?>(null) }
 
     fun rename(merge: Boolean) = viewModel.renameLocation(
         location.id, kind, name, merge,
         onConflict = { conflict = it },
+        onReserved = { reserved = true },
         onDone = onDismiss,
     )
 
@@ -166,6 +172,13 @@ private fun EditLocationDialog(
                                 }
                             }
                         }
+                        if (target?.isProxies == true) {
+                            Text(
+                                "Echte Karten bleiben dabei echt, nur der Lagerort wird Proxies.",
+                                color = Color(0xFFFFB74D),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
                 }
             },
@@ -180,7 +193,10 @@ private fun EditLocationDialog(
             title = { Text("Lagerort bearbeiten") },
             text = {
                 Column {
-                    KindAndName(kind, name, onKind = { kind = it }, onName = { name = it })
+                    KindAndName(kind, name, onKind = { kind = it; reserved = false }, onName = { name = it; reserved = false })
+                    if (reserved) {
+                        Text("„Bulk: Proxies“ ist ein fester Lagerort; bitte einen anderen Namen wählen.", color = MaterialTheme.colorScheme.error)
+                    }
                     TextButton(
                         enabled = deletable,
                         onClick = { mode = Mode.DELETE },
