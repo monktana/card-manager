@@ -80,4 +80,10 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     androidTestImplementation("androidx.room:room-testing:2.8.5")
+
+    // room-testing liest die Schema-JSONs mit kotlinx-serialization 1.8. Die Test-APK übernimmt sonst
+    // die 1.7.3 der App (über Room), und MigrationTest scheitert mit AbstractMethodError.
+    constraints {
+        implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1")
+    }
 }
