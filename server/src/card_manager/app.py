@@ -9,11 +9,12 @@ from pathlib import Path
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions, RevocationOptions
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp_types import ToolAnnotations
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
-from card_manager import backup, jobs, login_page
+from card_manager import backup, jobs, login_page, tools
 from card_manager.auth import LoginExpired, LoginLocked, SingleUserProvider, WrongPassword
 from card_manager.config import Settings, backup_dir_from
 from card_manager.db import Database
@@ -32,7 +33,7 @@ def create_app(
     server = MCPServer(
         "Card Manager",
         version=VERSION,
-        instructions="Magic-Sammlung und Decks. Bisher gibt es nur das Werkzeug ping.",
+        instructions=tools.INSTRUCTIONS,
         auth_server_provider=provider,
         auth=AuthSettings(
             issuer_url=settings.public_url,
@@ -43,7 +44,9 @@ def create_app(
         ),
     )
 
-    @server.tool()
+    tools.register(server, db)
+
+    @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
     def ping() -> dict[str, str | int]:
         """Prüft die Verbindung zum Card Manager. Ändert nichts."""
         with db.transaction() as con:

@@ -81,7 +81,7 @@ def build(
         for card in cards:
             if card["lang"] not in LANGUAGES and card["id"] not in keep_ids:
                 continue
-            oracle_id = _oracle_id(card)
+            oracle_id = oracle_id_of(card)
             if oracle_id is None:
                 continue
             con.execute("INSERT INTO printings VALUES (" + ", ".join("?" * 14) + ")", _printing(card, oracle_id))
@@ -92,7 +92,7 @@ def build(
                 best[oracle_id] = rank
                 con.execute(
                     "INSERT OR REPLACE INTO cards VALUES (?, ?, ?)",
-                    (oracle_id, card["name"], json.dumps(_card(card), ensure_ascii=False)),
+                    (oracle_id, card["name"], json.dumps(card_data(card), ensure_ascii=False)),
                 )
         con.executemany(
             "INSERT INTO rulings VALUES (?, ?, ?)",
@@ -130,14 +130,14 @@ def _faces(card: dict) -> list[dict]:
     return card.get("card_faces") or []
 
 
-def _oracle_id(card: dict) -> str | None:
+def oracle_id_of(card: dict) -> str | None:
     if "oracle_id" in card:
         return card["oracle_id"]
     # Beidseitig bedruckte Sonderdrucke (reversible_card) haben die ID nur je Seite.
     return next((face["oracle_id"] for face in _faces(card) if "oracle_id" in face), None)
 
 
-def _card(card: dict) -> dict:
+def card_data(card: dict) -> dict:
     data = {key: card[key] for key in CARD_FIELDS if key in card}
     data["commander_legal"] = card.get("legalities", {}).get("commander")
     if _faces(card):

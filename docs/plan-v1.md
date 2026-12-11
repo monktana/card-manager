@@ -21,7 +21,7 @@ Das größte Risiko zuerst: Kommt claude.ai per OAuth an einen Dienst auf dem He
 
 **Fertig, wenn** Claude `ping` im Browser und in der Handy-App aufruft, der Aufruf ohne Anmeldung scheitert und eine Testdatei auf dem Volume ein neues Deployment übersteht.
 
-## Phase 1: Datenbank und Import
+## Phase 1: Datenbank und Import (abgeschlossen 11.12.2026)
 
 - Schema mit Migrationen: Lagerorte, Einträge, Decklisten, Änderungsprotokoll. Tausche und Umsteck-Liste kommen in Phase 3 dazu.
 - Kartendaten in einer eigenen Datei `cards.db`, die bei jedem Abruf neu gebaut und ausgetauscht wird

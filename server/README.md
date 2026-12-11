@@ -1,6 +1,6 @@
 # Server
 
-MCP-Connector für Claude, später auch die API der App. Bisher gibt es das Werkzeug `ping`, den Import der Sammlung und die Kartendaten von Scryfall.
+MCP-Connector für Claude, später auch die API der App. Claude kann Sammlung, Karten und Decklisten lesen. Schreiben kommt in Phase 3.
 
 ## Entwickeln
 
