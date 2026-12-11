@@ -9,9 +9,9 @@ import anyio.to_thread
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
-from card_manager import queries, scryfall
+from card_manager import changes, queries, scryfall
 from card_manager.db import Database
 from card_manager.names import CardNames, CardsMissing, UnknownCard
 from card_manager.queries import BadRequest, ColorMode, NotFound, Sort
@@ -25,19 +25,75 @@ Begriffe:
 - Deckliste: was zu einem Deck gehört, mit den Bereichen Commander, Deck und Kandidaten (in Frage kommende Karten, nicht
   im Deck). Ist sie mit einem Lagerort verknüpft, ist das Deck gebaut, sonst ist sie eine Deckidee.
 - Fehlende Karte: umzustecken (frei vorhanden) oder zu beschaffen.
+- Tausch: ändert bei einem gebauten Deck Deckliste und Lagerort gemeinsam, auch einseitig (nur rein oder nur raus).
+- Geplanter Tausch: freigegeben, aber die neue Karte ist noch nicht frei. Die alte bleibt so lange im Deck.
+- Umsteck-Liste: was der Nutzer nach einem Tausch noch von Hand umstecken muss.
+
+Regeln für Änderungen:
+1. Ändere nur, was der Nutzer in diesem Chat ausdrücklich freigegeben hat. Zustimmung zu einer Idee ist noch keine
+   Freigabe.
+2. Vor jedem Tausch: tausch_pruefen aufrufen, das Ergebnis mit Begründung und konkreten Exemplaren vorlegen, Proxies
+   als solche nennen, dann auf die Freigabe warten.
+3. Ein geplanter Tausch braucht beim Ausführen eine neue Freigabe, weil sich der Plan geändert haben kann.
+4. Nenne nach einem Tausch, was umzustecken ist.
+
+Zurzeit ist Übungsphase: Führend ist noch die Scanner-App. Alle Änderungen hier gehen beim nächsten Import verloren.
+Weise den Nutzer bei der ersten Änderung in einem Chat darauf hin.
 
 Kartennamen gehen auf Englisch oder Deutsch. Verlass dich für Kartentexte auf karte_lesen statt auf dein Gedächtnis."""
 
-ERRORS = (UnknownCard, CardsMissing, NotFound, BadRequest, scryfall.SearchFailed)
+ERRORS = (UnknownCard, CardsMissing, NotFound, BadRequest, scryfall.SearchFailed, changes.ChangeRejected)
 Names = Annotated[list[str], Field(min_length=1, max_length=20)]
 Limit = Annotated[int, Field(ge=1, le=100)]
+Reason = Annotated[str, Field(min_length=3, max_length=300, description="Kurzer Grund fürs Änderungsprotokoll")]
+
+
+class Tausch(BaseModel):
+    """Eine Karte raus, eine rein, oder nur eines von beiden."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    raus: str | None = Field(None, description="Karte, die das Deck verlässt")
+    rein: str | None = Field(None, description="Karte, die ins Deck kommt")
+    anzahl: int = Field(1, ge=1, le=40)
+    exemplar_rein: int | None = Field(None, description="Nummer aus freie_exemplare, nötig für Proxies")
+    exemplar_raus: int | None = Field(None, description="Nur falls es auf ein bestimmtes Exemplar ankommt")
+    als_proxy_geplant: bool = False
+
+    def wish(self, planned: bool = False) -> changes.Swap:
+        return changes.Swap(
+            out=self.raus, into=self.rein, quantity=self.anzahl, planned=planned, copy_in=self.exemplar_rein,
+            copy_out=self.exemplar_raus, proxy_planned=self.als_proxy_geplant,
+        )
+
+
+class TauschMitArt(Tausch):
+    art: Literal["sofort", "geplant"] = Field(
+        description="sofort: die neue Karte ist frei. geplant: vormerken, bis sie es ist"
+    )
+
+
+class Kandidat(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    anzahl: int = Field(1, ge=1, le=40)
+    kategorie: str | None = Field(None, max_length=40)
+    als_proxy_geplant: bool = False
+
+    def line(self, section: Literal["commander", "deck", "kandidaten"] = "kandidaten") -> changes.NewLine:
+        return changes.NewLine(self.name, self.anzahl, section, self.kategorie, self.als_proxy_geplant)
+
+
+class Deckkarte(Kandidat):
+    bereich: Literal["commander", "deck", "kandidaten"] = "deck"
 
 
 def register(server: MCPServer, db: Database) -> None:
     names = CardNames(db)
 
-    def reading(title: str, outside: bool = False) -> Callable:
-        """Ein Werkzeug, das nichts ändert. Antwortet mit kompaktem JSON."""
+    def tool(title: str, **hints: bool) -> Callable:
+        """Antwortet mit kompaktem JSON und macht aus bekannten Fehlern verständliche Meldungen."""
 
         def decorate(fn: Callable) -> Callable:
             @functools.wraps(fn)
@@ -48,10 +104,16 @@ def register(server: MCPServer, db: Database) -> None:
                     raise ToolError(str(error)) from error
                 return json.dumps(result, ensure_ascii=False)
 
-            annotations = ToolAnnotations(title=title, read_only_hint=True, open_world_hint=outside)
+            annotations = ToolAnnotations(title=title, **({"open_world_hint": False} | hints))
             return server.tool(title=title, annotations=annotations, structured_output=False)(run)
 
         return decorate
+
+    def reading(title: str, outside: bool = False) -> Callable:
+        return tool(title, read_only_hint=True, open_world_hint=outside)
+
+    def writing(title: str, destructive: bool = False) -> Callable:
+        return tool(title, read_only_hint=False, destructive_hint=destructive)
 
     @reading("Sammlung durchsuchen")
     def sammlung_suchen(
@@ -138,7 +200,7 @@ def register(server: MCPServer, db: Database) -> None:
 
     @reading("Decklisten auflisten")
     def decklisten_auflisten() -> list[dict]:
-        """Alle Decks und Deckideen mit Commander, Kartenzahl und Zahl der fehlenden Karten."""
+        """Alle Decks und Deckideen mit Commander, Kartenzahl, fehlenden Karten und geplanten Tauschen."""
         return queries.list_decklists(db)
 
     @reading("Deckliste lesen")
@@ -146,7 +208,7 @@ def register(server: MCPServer, db: Database) -> None:
         deck: str,
         mit_text: Annotated[bool, Field(description="Regeltexte mitliefern, das macht die Antwort lang")] = False,
     ) -> dict:
-        """Der Inhalt einer Deckliste und was dem Deck noch fehlt."""
+        """Inhalt einer Deckliste, was dem Deck fehlt, geplante Tausche und was noch umzustecken ist."""
         return queries.read_decklist(db, deck, mit_text)
 
     @reading("Deck auswerten")
@@ -166,3 +228,102 @@ def register(server: MCPServer, db: Database) -> None:
     def aenderungsprotokoll(deck: str, limit: Limit = 20) -> list[dict]:
         """Was an einer Deckliste geändert wurde, das Neueste zuerst."""
         return queries.changelog(db, deck, limit)
+
+    # --- Tausch ---
+
+    Deck = Annotated[str, Field(description="Genauer Name der Deckliste")]
+
+    @reading("Tausch prüfen")
+    def tausch_pruefen(
+        deck: Deck, tausche: Annotated[list[Tausch], Field(min_length=1, max_length=30)]
+    ) -> dict:
+        """Zeigt vorab, was ein Tausch bewirken würde, und ändert nichts. Immer vor tauschen aufrufen.
+
+        Nennt je Tausch, ob er sofort oder nur geplant geht, welche Exemplare bewegt würden und was dagegen spricht.
+        """
+        return changes.preview(db, names, deck, [t.wish() for t in tausche])
+
+    @writing("Karten tauschen", destructive=True)
+    def tauschen(
+        deck: Deck,
+        tausche: Annotated[list[TauschMitArt], Field(min_length=1, max_length=30)],
+        grund: Reason,
+        nochmal: Annotated[bool, Field(description="Nur, wenn derselbe Tausch bewusst wiederholt wird")] = False,
+    ) -> dict:
+        """Ändert ein Deck. Nur nach tausch_pruefen und ausdrücklicher Freigabe des Nutzers.
+
+        Alle Tausche gelingen zusammen oder keiner. Für gebaute Decks und Deckideen.
+        """
+        wishes = [t.wish(planned=t.art == "geplant") for t in tausche]
+        return changes.swap(db, names, deck, wishes, grund, nochmal)
+
+    @writing("Geplanten Tausch abschließen", destructive=True)
+    def geplanten_tausch_abschliessen(
+        nummer: Annotated[int, Field(description="Nummer aus geplante_tausche in deckliste_lesen")],
+        aktion: Literal["ausführen", "verwerfen"],
+        grund: Reason,
+        exemplar_rein: Annotated[int | None, Field(description="Nur nötig für Proxies")] = None,
+    ) -> dict:
+        """Führt einen geplanten Tausch aus oder verwirft ihn. Nur nach neuer Freigabe des Nutzers."""
+        return changes.finish_planned(db, names, nummer, aktion == "ausführen", grund, exemplar_rein)
+
+    @reading("Umsteck-Liste")
+    def umsteck_liste() -> list[dict]:
+        """Was nach Tauschen physisch noch umgesteckt werden muss, über alle Decks."""
+        return queries.move_list(db)
+
+    @writing("Umstecken abhaken")
+    def umstecken_abhaken(
+        nummern: Annotated[list[int], Field(min_length=1, max_length=100, description="Nummern aus umsteck_liste")],
+    ) -> dict:
+        """Hakt ab, was der Nutzer physisch umgesteckt hat. Nur, wenn er das gesagt hat."""
+        return changes.check_off(db, nummern)
+
+    # --- Decklisten bearbeiten ---
+
+    @writing("Kandidaten setzen")
+    def kandidat_setzen(
+        deck: Deck, karten: Annotated[list[Kandidat], Field(min_length=1, max_length=50)], grund: Reason
+    ) -> dict:
+        """Merkt Karten als Kandidaten eines Decks vor. Das Deck selbst ändert sich nicht. Nur nach Freigabe."""
+        return changes.set_candidates(db, names, deck, [k.line() for k in karten], grund)
+
+    @writing("Kandidaten entfernen", destructive=True)
+    def kandidat_entfernen(deck: Deck, karten: Names, grund: Reason) -> dict:
+        """Streicht Karten von den Kandidaten eines Decks. Nur nach Freigabe."""
+        return changes.remove_candidates(db, names, deck, karten, grund)
+
+    @writing("Kategorien setzen")
+    def kategorie_setzen(
+        deck: Deck,
+        kategorien: Annotated[
+            dict[str, str | None],
+            Field(min_length=1, max_length=110, description="Kartenname zu Kategorie, z. B. „Ramp“; null entfernt sie"),
+        ],
+    ) -> dict:
+        """Ordnet Karten eines Decks Kategorien wie Ramp, Removal oder Draw zu. Nur nach Freigabe."""
+        return changes.set_categories(db, names, deck, kategorien)
+
+    @writing("Als Proxy planen")
+    def proxy_planen(deck: Deck, karten: Names, geplant: bool = True) -> dict:
+        """Markiert Karten einer Deckliste als „als Proxy geplant“ oder hebt das auf. Nur nach Freigabe."""
+        return changes.set_proxy_planned(db, names, deck, karten, geplant)
+
+    @writing("Commander setzen")
+    def commander_setzen(
+        deck: Deck, karten: Annotated[list[str], Field(min_length=1, max_length=2)], grund: Reason
+    ) -> dict:
+        """Legt fest, welche Karten des Decks Commander sind. Sie müssen schon im Deck sein. Nur nach Freigabe."""
+        return changes.set_commanders(db, names, deck, karten, grund)
+
+    @writing("Deckidee anlegen")
+    def deckidee_anlegen(
+        name: str, karten: Annotated[list[Deckkarte], Field(max_length=150)], grund: Reason
+    ) -> dict:
+        """Legt eine neue Deckidee an, ohne zu prüfen, ob die Karten vorhanden sind. Nur nach Freigabe."""
+        return changes.create_idea(db, names, name, [k.line(k.bereich) for k in karten], grund)
+
+    @writing("Deckliste kopieren")
+    def deckliste_kopieren(deck: Deck, neuer_name: str, grund: Reason) -> dict:
+        """Kopiert eine Deckliste als neue Deckidee, z. B. für eine Variante. Nur nach Freigabe."""
+        return changes.copy_decklist(db, deck, neuer_name, grund)

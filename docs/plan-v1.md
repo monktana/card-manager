@@ -31,18 +31,19 @@ Das größte Risiko zuerst: Kommt claude.ai per OAuth an einen Dienst auf dem He
 
 **Fertig, wenn** der Import 1.681 Karten ergibt, die Zahlen je Lagerort mit der CSV übereinstimmen und sich ein Backup wiederherstellen lässt.
 
-## Phase 2: Claude liest
+## Phase 2: Claude liest (abgeschlossen 11.12.2026)
 
 - Werkzeuge `sammlung_suchen`, `karte_lesen`, `karten_suchen`, `decklisten_auflisten`, `deckliste_lesen`, `auswertung`, `aenderungsprotokoll`
 - Mana- und Token-Auswertung aus `kartentexte.py` übernehmen
 
 **Fertig, wenn** ein Fachchat ohne hochgeladene Dateien auskommt und die Auswertung für *multiverse-reforged* dasselbe ergibt wie `kartentexte.py`.
 
-## Phase 3: Claude schreibt
+## Phase 3: Claude schreibt (abgeschlossen 11.12.2026)
 
 Testgetrieben, weil hier Fehler die Sammlung verfälschen. Geübt wird auf der Kopie, der nächste Import verwirft alles wieder.
 
-- `tausch`, sofort oder geplant, je als eine Transaktion, dazu ausführen und verwerfen
+- `tausch_pruefen` (Vorschau, ändert nichts), `tauschen` (sofort oder geplant, alles in einer Transaktion), `geplanten_tausch_abschliessen` (ausführen oder verwerfen)
+- `umsteck_liste`, `umstecken_abhaken`, `proxy_planen`
 - `kandidat_setzen`, `kandidat_entfernen`, `kategorie_setzen`, `commander_setzen`, `deckidee_anlegen`, `deckliste_kopieren`
 
 **Fertig, wenn** Tests diese Fälle abdecken:
@@ -69,7 +70,7 @@ Testgetrieben, weil hier Fehler die Sammlung verfälschen. Geübt wird auf der K
 3. Commander je Deck setzen
 4. Neue App-Version installieren, Server ist führend
 5. Schreibende Werkzeuge in claude.ai auf „Bestätigung erforderlich“ stellen
-6. Neue Projektanweisungen einsetzen, alte Projektdateien und Managementchat entfernen
+6. Den Hinweis auf die Übungsphase aus den Anweisungen des Servers (`tools.py`) entfernen, neue Projektanweisungen einsetzen, alte Projektdateien und Managementchat entfernen
 7. `scripts/scryfall` archivieren, Hetzner-Backups einschalten
 
 **Zurück geht es** mit der alten App-Version und der Sicherung aus Schritt 1, solange noch nichts Neues gescannt oder getauscht wurde.

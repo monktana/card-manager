@@ -30,6 +30,9 @@ class BadRequest(Exception):
 class Copy:
     """Ein Eintrag der Sammlung samt Druckversion."""
 
+    id: int
+    scryfall_id: str
+    location_id: int | None
     oracle_id: str
     name: str
     quantity: int
@@ -83,6 +86,7 @@ def copies(con: sqlite3.Connection, oracle_ids: list[str] | None = None) -> list
     ).fetchall()
     return [
         Copy(
+            id=r["id"], scryfall_id=r["scryfall_id"], location_id=r["location_id"],
             oracle_id=r["oracle_id"], name=r["name"], quantity=r["quantity"], foil=bool(r["foil"]),
             proxy=bool(r["proxy"]), kind=r["kind"], location=location_label(r["kind"], r["location_name"]),
             printing=f"{r['set_code'].upper()} {r['collector_number']} {r['lang']}" if r["set_code"] else "unbekannt",
@@ -400,6 +404,50 @@ def _compare(con: sqlite3.Connection, deck: sqlite3.Row, lines: list[sqlite3.Row
     return missing, extra
 
 
+def planned_swaps(con: sqlite3.Connection, decklist_id: int) -> list[dict]:
+    """Offene geplante Tausche und ob sie inzwischen möglich sind."""
+    rows = con.execute(
+        "SELECT * FROM swaps WHERE decklist_id = ? AND status = 'geplant' ORDER BY id", (decklist_id,)
+    ).fetchall()
+    result = []
+    for row in rows:
+        free = ownership(copies(con, [row["in_oracle_id"]]))
+        item = {
+            "nummer": row["id"], "raus": row["out_name"], "rein": row["in_name"], "anzahl": row["quantity"],
+            "grund": row["reason"], "jetzt_möglich": free["frei"] >= row["quantity"],
+        }
+        if not item["jetzt_möglich"]:
+            item["zu_beschaffen"] = row["quantity"] - free["frei"]
+            if free.get("frei_proxies"):
+                item["als_proxy_frei"] = free["frei_proxies"]
+        if row["proxy_planned"]:
+            item["als_proxy_geplant"] = True
+        result.append(item)
+    return result
+
+
+def open_moves(con: sqlite3.Connection, decklist_id: int | None = None) -> list[dict]:
+    """Was physisch noch umgesteckt werden muss."""
+    rows = con.execute(
+        """SELECT m.*, d.name AS deck FROM moves m JOIN decklists d ON d.id = m.decklist_id
+           WHERE m.done_at IS NULL AND (?1 IS NULL OR m.decklist_id = ?1) ORDER BY m.id""",
+        (decklist_id,),
+    ).fetchall()
+    result = []
+    for row in rows:
+        item = {
+            "nummer": row["id"], "deck": row["deck"], "karte": row["name"], "anzahl": row["quantity"],
+            "druck": row["printing"], "von": row["source"], "nach": row["target"],
+        }
+        result.append(item | {key: True for key in ("foil", "proxy") if row[key]})
+    return result
+
+
+def move_list(db: Database) -> list[dict]:
+    with db.transaction() as con:
+        return open_moves(con)
+
+
 def list_decklists(db: Database) -> list[dict]:
     result = []
     with db.transaction() as con:
@@ -414,6 +462,9 @@ def list_decklists(db: Database) -> list[dict]:
                 "karten": sum(line["quantity"] for line in lines if line["section"] != "kandidaten"),
                 "kandidaten": sum(line["quantity"] for line in lines if line["section"] == "kandidaten"),
                 "fehlende_karten": sum(item["fehlt"] for item in missing),
+                "geplante_tausche": len(planned := planned_swaps(con, deck["id"])),
+                "davon_jetzt_möglich": sum(item["jetzt_möglich"] for item in planned),
+                "noch_umzustecken": len(open_moves(con, deck["id"])),
             })
     return result
 
@@ -425,6 +476,8 @@ def read_decklist(db: Database, name: str, with_text: bool = False) -> dict:
         missing, extra = _compare(con, deck, lines)
         candidates = [line["oracle_id"] for line in lines if line["section"] == "kandidaten"]
         owned = copies(con, candidates)
+        planned = planned_swaps(con, deck["id"])
+        moves = open_moves(con, deck["id"])
 
     def entry(line: sqlite3.Row) -> dict:
         item = {"anzahl": line["quantity"], **brief(_data(line), with_text)}
@@ -455,6 +508,8 @@ def read_decklist(db: Database, name: str, with_text: bool = False) -> dict:
         **sections,
         "fehlende_karten": missing,
         "ueberzaehlig_im_lagerort": extra,
+        "geplante_tausche": planned,
+        "umsteck_liste": moves,
     }
 
 

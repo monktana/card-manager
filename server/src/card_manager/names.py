@@ -52,6 +52,9 @@ class CardNames:
             similar = sorted(found, key=lambda n: (len(n), n))[:MAX_SUGGESTIONS]
         raise UnknownCard(name, similar)
 
+    def name_of(self, oracle_id: str) -> str:
+        return self._current().names[oracle_id]
+
     def _current(self) -> _Index:
         stat = self._db.cards_path.stat()
         version = (stat.st_mtime_ns, stat.st_size)

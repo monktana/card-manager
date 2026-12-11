@@ -57,6 +57,23 @@ MIGRATIONS = [
         at TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL
     );
     """,
+    """
+    CREATE TABLE swaps (
+        id INTEGER PRIMARY KEY, decklist_id INTEGER NOT NULL REFERENCES decklists (id) ON DELETE CASCADE,
+        out_oracle_id TEXT, out_name TEXT, in_oracle_id TEXT NOT NULL, in_name TEXT NOT NULL,
+        quantity INTEGER NOT NULL CHECK (quantity > 0), reason TEXT NOT NULL,
+        proxy_planned INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL CHECK (status IN ('geplant', 'ausgeführt', 'verworfen')),
+        created_at TEXT NOT NULL, closed_at TEXT
+    );
+    CREATE TABLE moves (
+        id INTEGER PRIMARY KEY, decklist_id INTEGER NOT NULL REFERENCES decklists (id) ON DELETE CASCADE,
+        name TEXT NOT NULL, printing TEXT NOT NULL, foil INTEGER NOT NULL, proxy INTEGER NOT NULL,
+        quantity INTEGER NOT NULL, source TEXT NOT NULL, target TEXT NOT NULL,
+        created_at TEXT NOT NULL, done_at TEXT
+    );
+    CREATE TABLE requests (key TEXT PRIMARY KEY, at TEXT NOT NULL);
+    """,
 ]
 
 
