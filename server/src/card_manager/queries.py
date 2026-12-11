@@ -1,6 +1,7 @@
 """Alle lesenden Abfragen. Die Ergebnisse sind schon so benannt, wie Claude sie sieht."""
 
 import json
+import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -13,6 +14,8 @@ from card_manager.names import CardNames, CardsMissing, fold
 ColorMode = Literal["genau", "enthält", "höchstens"]
 Sort = Literal["name", "manawert", "preis", "hinzugefügt", "set"]
 NO_LOCATION = "Ohne Lagerort"
+DECK_LIMIT = re.compile(r"A deck can have (?:any number of|up to (?P<up_to>\w+)) cards named")
+NUMBERS = {"seven": 7, "nine": 9}
 
 
 class NotFound(Exception):
@@ -115,6 +118,39 @@ def ownership(owned: list[Copy]) -> dict:
 
 def full_text(data: dict) -> str:
     return "\n//\n".join(face.get("oracle_text") or "" for face in analysis.faces(data))
+
+
+def allowed_copies(data: dict) -> int | None:
+    """Wie oft eine Karte in ein Commander-Deck darf, None heißt beliebig oft."""
+    if "Basic" in (data.get("type_line") or ""):
+        return None
+    limit = DECK_LIMIT.search(full_text(data))
+    if limit is None:
+        return 1
+    return NUMBERS.get(limit["up_to"]) if limit["up_to"] else None
+
+
+def deck_problems(lines: list[tuple[str, str, int, dict]]) -> list[str]:
+    """Was den Commander-Regeln widerspricht. Je Zeile: Name, Bereich, Anzahl, Kartendaten."""
+    commanders = [data for _, section, _, data in lines if section == "commander"]
+    identity = {color for data in commanders for color in data.get("color_identity", [])}
+    identity_known = bool(commanders) and all("color_identity" in data for data in commanders)
+    counts: dict[str, int] = {}
+    cards: dict[str, dict] = {}
+    for name, section, quantity, data in lines:
+        if section != "kandidaten" and "commander_legal" in data:  # sonst fehlen die Kartendaten
+            counts[name] = counts.get(name, 0) + quantity
+            cards[name] = data
+    problems = []
+    for name, data in cards.items():
+        limit = allowed_copies(data)
+        if limit is not None and counts[name] > limit:
+            problems.append(f"{name} ist {counts[name]}x im Deck, erlaubt ist {limit}x.")
+        if data.get("commander_legal") != "legal":
+            problems.append(f"{name} ist im Commander-Format nicht erlaubt.")
+        if identity_known and not set(data.get("color_identity", [])) <= identity:
+            problems.append(f"{name} passt nicht zur Farbidentität des Commanders.")
+    return problems
 
 
 def colors_of(data: dict) -> set[str]:
@@ -499,6 +535,7 @@ def read_decklist(db: Database, name: str, with_text: bool = False) -> dict:
         notes.append(f"Das Deck hat {count} statt 100 Karten.")
     if not sections["commander"]:
         notes.append("Es ist noch kein Commander gesetzt.")
+    notes += deck_problems([(line["name"], line["section"], line["quantity"], _data(line)) for line in lines])
     return {
         "name": deck["name"],
         "gebaut": deck["location_id"] is not None,

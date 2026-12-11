@@ -18,6 +18,8 @@ API = "https://api.scryfall.com"
 BULK_URL = API + "/bulk-data"
 # Scryfall bittet um Abstand zwischen Anfragen.
 PAUSE_SECONDS = 0.12
+# So viele Treffer liefert Scryfall je Ergebnisseite.
+PAGE_SIZE = 175
 # Scryfall lehnt die Standard-Kennungen von HTTP-Bibliotheken ab.
 HEADERS = {"User-Agent": "CardManager/0.3", "Accept": "application/json;q=0.9,*/*;q=0.8"}
 
@@ -77,28 +79,41 @@ _lock = threading.Lock()
 _last_request = 0.0
 
 
-def search(query: str, order: str) -> Found:
-    """Die erste Ergebnisseite (bis 175 Karten) einer Suche in Scryfall-Syntax."""
-    params = urllib.parse.urlencode({"q": query, "order": order, "unique": "cards"})
+def search(query: str, order: str, offset: int, limit: int) -> Found:
+    """Sucht in Scryfall-Syntax. Gibt die Treffer ab `offset` zurück, höchstens `limit`."""
+    raw: list[dict] = []
+    total, warnings = 0, []
+    while len(raw) < limit:
+        number, skip = divmod(offset + len(raw), PAGE_SIZE)
+        page = _page(query, order, number + 1)
+        total, warnings = page["total_cards"], page.get("warnings") or warnings
+        new = page["data"][skip : skip + limit - len(raw)]
+        raw += new
+        if not new or offset + len(raw) >= total:
+            break
+    cards = []
+    for card in raw:
+        oracle_id = carddb.oracle_id_of(card)
+        if oracle_id:
+            price = (card.get("prices") or {}).get("eur")
+            cards.append(FoundCard(oracle_id, carddb.card_data(card), float(price) if price else None))
+    return Found(total, cards, warnings)
+
+
+def _page(query: str, order: str, number: int) -> dict:
+    params = urllib.parse.urlencode({"q": query, "order": order, "unique": "cards", "page": number})
     try:
-        page = _get(f"{API}/cards/search?{params}")
+        return _get(f"{API}/cards/search?{params}")
     except urllib.error.HTTPError as error:
         try:
             details = json.load(error).get("details", "")
         except ValueError:
             details = ""
         if error.code == 404:
-            return Found(0, [], [])
+            return {"total_cards": 0, "data": []}
         raise SearchFailed(f"Scryfall hat die Suche abgelehnt ({error.code}). {details}".strip()) from error
     except OSError as error:
         raise SearchFailed("Scryfall ist gerade nicht erreichbar.") from error
-    cards = []
-    for card in page["data"]:
-        oracle_id = carddb.oracle_id_of(card)
-        if oracle_id:
-            price = (card.get("prices") or {}).get("eur")
-            cards.append(FoundCard(oracle_id, carddb.card_data(card), float(price) if price else None))
-    return Found(page["total_cards"], cards, page.get("warnings") or [])
 
 
 def _get(url: str) -> dict:

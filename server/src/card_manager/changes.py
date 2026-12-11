@@ -19,7 +19,6 @@ from card_manager.queries import Copy, location_label
 AUTHOR = "Claude"
 REPEAT_WINDOW = timedelta(minutes=10)
 MAX_DECK_NAME = 60
-ANY_NUMBER = "A deck can have any number of cards named"
 
 
 class ChangeRejected(Exception):
@@ -106,6 +105,7 @@ def preview(db: Database, names: CardNames, deck_name: str, swaps: list[Swap]) -
                     item["freie_exemplare"] = choice
                 items.append(item)
             result = {"deck": deck["name"], "tausche": items, **_after(con, deck)}
+            result.pop("noch_umzustecken", None)  # Es wurde ja nichts bewegt.
             raise _Rollback
     except _Rollback:
         pass
@@ -164,7 +164,7 @@ def _execute(con: sqlite3.Connection, deck: sqlite3.Row, wish: Swap, cards: _Car
         if cards.out_id and _remove(con, deck["id"], cards.out_id, wish.quantity):
             notes.append(f"{cards.out_name} war Commander.")
         if cards.in_id:
-            notes += _concerns(con, deck, cards)
+            notes += _concerns(con, deck, cards, wish.quantity)
             category = _take_candidate(con, deck["id"], cards.in_id, wish.quantity)
             proxy = all(copy.proxy for copy, _ in incoming) if built else wish.proxy_planned
             _add(con, deck["id"], cards.in_id, cards.in_name, "deck", wish.quantity, category, proxy)
@@ -197,7 +197,7 @@ def _plan(con: sqlite3.Connection, deck: sqlite3.Row, wish: Swap, cards: _Cards,
     ).lastrowid
     _log(con, deck, f"Geplant: {_title(cards, wish.quantity)}. {reason}")
     result = {"geplant_als": swap_id, "raus": cards.out_name, "rein": cards.in_name, "anzahl": wish.quantity}
-    notes = _concerns(con, deck, cards)
+    notes = _concerns(con, deck, cards, wish.quantity)
     return result | ({"hinweise": notes} if notes else {})
 
 
@@ -216,7 +216,7 @@ def _title(cards: _Cards, quantity: int) -> str:
     return f"Hinein: {count}{cards.in_name}" if cards.in_name else f"Hinaus: {count}{cards.out_name}"
 
 
-def _concerns(con: sqlite3.Connection, deck: sqlite3.Row, cards: _Cards) -> list[str]:
+def _concerns(con: sqlite3.Connection, deck: sqlite3.Row, cards: _Cards, quantity: int) -> list[str]:
     """Was gegen die neue Karte spricht. Verhindert nichts."""
     data = _card_data(con, cards.in_id)
     if data is None:
@@ -231,13 +231,14 @@ def _concerns(con: sqlite3.Connection, deck: sqlite3.Row, cards: _Cards) -> list
         allowed = {c for row in commanders for c in (_card_data(con, row[0]) or {}).get("color_identity", [])}
         if not set(data.get("color_identity", [])) <= allowed:
             notes.append(f"{cards.in_name} passt nicht zur Farbidentität des Commanders.")
-    single = "Basic" not in (data.get("type_line") or "") and ANY_NUMBER not in queries.full_text(data)
     present = con.execute(
-        "SELECT 1 FROM decklist_lines WHERE decklist_id = ? AND oracle_id = ? AND section != 'kandidaten'",
+        """SELECT COALESCE(SUM(quantity), 0) FROM decklist_lines
+           WHERE decklist_id = ? AND oracle_id = ? AND section != 'kandidaten'""",
         (deck["id"], cards.in_id),
-    ).fetchone()
-    if single and present:
-        notes.append(f"{cards.in_name} ist schon im Deck, erlaubt ist nur ein Exemplar.")
+    ).fetchone()[0]
+    limit = queries.allowed_copies(data)
+    if limit is not None and present + quantity > limit:
+        notes.append(f"{cards.in_name} wäre dann {present + quantity}x im Deck, erlaubt ist {limit}x.")
     return notes
 
 
@@ -564,7 +565,10 @@ def _after(con: sqlite3.Connection, deck: sqlite3.Row) -> dict:
         "SELECT COALESCE(SUM(quantity), 0) FROM decklist_lines WHERE decklist_id = ? AND section != 'kandidaten'",
         (deck["id"],),
     ).fetchone()[0]
-    return {"karten_im_deck_danach": count}
+    result = {"karten_im_deck_danach": count}
+    if deck["location_id"] is not None:
+        result["noch_umzustecken"] = len(queries.open_moves(con, deck["id"]))
+    return result
 
 
 def _label(deck: sqlite3.Row) -> str:

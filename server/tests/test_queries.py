@@ -168,6 +168,40 @@ def test_abweichung_vom_lagerort(db):
     assert len(result["hinweise"]) == 2
 
 
+def test_regelverstoesse_im_deck(db):
+    with db.transaction() as con:
+        con.execute("UPDATE decklist_lines SET section = 'commander' WHERE decklist_id = 2 AND oracle_id = 'counter'")
+        con.execute("UPDATE decklist_lines SET quantity = 2 WHERE decklist_id = 2 AND oracle_id = 'ring'")
+        con.execute("INSERT INTO decklist_lines (decklist_id, oracle_id, name, section, quantity) VALUES (2, 'weg', 'Unbekannt', 'deck', 2)")
+    assert queries.read_decklist(db, "idee")["hinweise"][1:] == [
+        "Fire // Ice passt nicht zur Farbidentität des Commanders.",
+        "Mountain passt nicht zur Farbidentität des Commanders.",
+        "Sol Ring ist 2x im Deck, erlaubt ist 1x.",
+    ]
+
+
+def test_ohne_commander_keine_pruefung_der_farben(db):
+    assert queries.read_decklist(db, "idee")["hinweise"] == [
+        "Das Deck hat 8 statt 100 Karten.", "Es ist noch kein Commander gesetzt.",
+    ]
+
+
+def test_nicht_erlaubte_karte():
+    data = {"commander_legal": "banned", "type_line": "Artifact", "color_identity": []}
+    assert queries.deck_problems([("Lotus", "deck", 1, data)]) == ["Lotus ist im Commander-Format nicht erlaubt."]
+    assert queries.deck_problems([("Lotus", "kandidaten", 1, data)]) == []
+
+
+@pytest.mark.parametrize("data,expected", [
+    ({"type_line": "Creature"}, 1),
+    ({"type_line": "Basic Snow Land — Forest"}, None),
+    ({"type_line": "Creature", "oracle_text": "A deck can have any number of cards named Rat Colony."}, None),
+    ({"type_line": "Creature", "oracle_text": "A deck can have up to seven cards named Seven Dwarves."}, 7),
+])
+def test_wie_oft_eine_karte_ins_deck_darf(data, expected):
+    assert queries.allowed_copies(data) == expected
+
+
 def test_kandidaten_zeigen_den_besitz(db):
     [ring] = queries.read_decklist(db, "zwerge")["kandidaten"]
     assert ring["besitz"]["frei"] == 1
@@ -271,6 +305,24 @@ def test_scryfall_suche_zeigt_den_besitz(server, monkeypatch):
     result = call(server, "karten_suchen", suche="t:artifact")
     assert result["gefunden"] == 2 and result["warnungen"] == ["Achtung"]
     assert [c["besitz"]["gesamt"] for c in result["karten"]] == [3, 0]
+
+
+@pytest.mark.parametrize("ab,limit,names,weiter", [
+    (0, 20, range(0, 20), 20),
+    (170, 10, range(170, 180), 180),
+    (395, 20, range(395, 400), None),
+    (400, 20, [], None),
+])
+def test_scryfall_weiterblaettern(server, monkeypatch, ab, limit, names, weiter):
+    def page(url):
+        start = (int(re.search(r"page=(\d+)", url)[1]) - 1) * 175
+        cards = [card(f"o{i}", f"Karte {i}") for i in range(start, min(start + 175, 400))]
+        return {"total_cards": 400, "data": cards}
+
+    monkeypatch.setattr(scryfall, "_get", page)
+    result = call(server, "karten_suchen", suche="x", ab=ab, limit=limit)
+    assert [c["name"] for c in result["karten"]] == [f"Karte {i}" for i in names]
+    assert result.get("weiter_mit_ab") == weiter
 
 
 def test_scryfall_nicht_erreichbar(server, monkeypatch):

@@ -35,10 +35,14 @@ Regeln für Änderungen:
 2. Vor jedem Tausch: tausch_pruefen aufrufen, das Ergebnis mit Begründung und konkreten Exemplaren vorlegen, Proxies
    als solche nennen, dann auf die Freigabe warten.
 3. Ein geplanter Tausch braucht beim Ausführen eine neue Freigabe, weil sich der Plan geändert haben kann.
-4. Nenne nach einem Tausch, was umzustecken ist.
+4. Nenne nach einem Tausch, was umzustecken ist. Sag nur dann, dass nichts mehr offen ist, wenn noch_umzustecken 0 ist:
+   Auch frühere Tausche können noch offen sein.
+5. Nenne Hinweise, die ein Werkzeug zu einem Deck oder Tausch liefert, z. B. doppelte oder nicht erlaubte Karten.
 
 Zurzeit ist Übungsphase: Führend ist noch die Scanner-App. Alle Änderungen hier gehen beim nächsten Import verloren.
-Weise den Nutzer bei der ersten Änderung in einem Chat darauf hin.
+Sag das dem Nutzer nur einmal je Chat, bei der ersten Änderung, und wiederhole es danach nicht.
+Die Scanner-App kennt nur Exemplare und Lagerorte. Decklisten, Commander, Kandidaten, Kategorien und geplante Tausche
+gibt es nur hier, verweise den Nutzer dafür nie auf die App.
 
 Kartennamen gehen auf Englisch oder Deutsch. Verlass dich für Kartentexte auf karte_lesen statt auf dein Gedächtnis."""
 
@@ -179,13 +183,14 @@ def register(server: MCPServer, db: Database) -> None:
         ] = "edhrec",
         mit_text: bool = True,
         limit: Limit = 20,
+        ab: Annotated[int, Field(ge=0, le=5000, description="Zum Weiterblättern")] = 0,
     ) -> dict:
         """Sucht bei Scryfall unter allen Magic-Karten und zeigt, welche davon in der Sammlung sind.
 
         Für die Suche nur in der eigenen Sammlung ist sammlung_suchen besser.
         """
-        found = scryfall.search(suche, sortierung)
-        shown = found.cards[:limit]
+        found = scryfall.search(suche, sortierung, ab, limit)
+        shown = found.cards
         owned = queries.ownership_of(db, [card.oracle_id for card in shown])
         result = {
             "gefunden": found.total,
@@ -194,6 +199,8 @@ def register(server: MCPServer, db: Database) -> None:
                 for card in shown
             ],
         }
+        if ab + limit < found.total:
+            result["weiter_mit_ab"] = ab + limit
         if found.warnings:
             result["warnungen"] = found.warnings
         return result

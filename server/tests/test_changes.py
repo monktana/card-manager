@@ -214,7 +214,7 @@ def test_leerer_tausch(swap):
 def test_hinweise_verhindern_nichts(db, swap):
     assert "Farbidentität" in swap("Mountain", "Boros Charm")["tausche"][0]["hinweise"][0]
     add(db, "dain-en-1", "dain", "Dáin Ironfoot")
-    assert "nur ein Exemplar" in swap(None, "Dáin Ironfoot")["tausche"][0]["hinweise"][0]
+    assert "wäre dann 2x im Deck, erlaubt ist 1x" in swap(None, "Dáin Ironfoot")["tausche"][0]["hinweise"][0]
 
 
 def test_protokoll(db, swap):
@@ -402,6 +402,15 @@ def test_umsteck_liste(db, swap):
     with pytest.raises(ChangeRejected):
         changes.check_off(db, [into["nummer"], out["nummer"]])
     assert queries.move_list(db) == [into], "alles oder nichts"
+
+
+def test_tausch_sagt_was_noch_umzustecken_ist(db, names, swap, preview):
+    assert swap("Mountain", "Sol Ring")["noch_umzustecken"] == 2
+    number = swap("Mountain", "Counterspell", planned=True)["tausche"][0]["geplant_als"]
+    result = changes.finish_planned(db, names, number, False, "Doch nicht")
+    assert result["noch_umzustecken"] == 2, "auch was von einem früheren Tausch noch offen ist"
+    assert "noch_umzustecken" not in changes.preview(db, names, "zwerge", [Swap("Mountain", "Boros Charm")])
+    assert "noch_umzustecken" not in swap("Sol Ring", None, deck="idee")
 
 
 # --- Decklisten bearbeiten ---
