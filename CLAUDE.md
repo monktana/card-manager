@@ -43,7 +43,7 @@ Dieses Repo wird zum Monorepo mit `app/` und `server/` namens *card-manager*. Bi
 - **Freigabe:** Claude schreibt erst nach Zustimmung des Nutzers im Chat. Zusätzlich stehen die schreibenden Werkzeuge in claude.ai auf „Bestätigung erforderlich“. Claude ändert Lagerorte nur über einen Tausch.
 - **Inventur** (Deck mit „Ersetzen“ neu scannen): Der Scan gewinnt, die Deckliste wird angepasst und die Änderung protokolliert. Kandidaten und geplante Tausche bleiben.
 - **Wantlists** werden abgeleitet, nicht gespeichert.
-- **Backup:** nächtliches `sqlite3 .backup` auf das Hetzner-Volume (14 Tage) plus Hetzner-Server-Backups.
+- **Backup:** nächtliche Sicherung auf die Serverplatte (14 Tage) plus Hetzner-Server-Backups. Nicht auf ein angehängtes Volume, denn das ist in den Hetzner-Backups nicht enthalten.
 - **Unter Vorbehalt:** Tausch-Logik, Varianten und Änderungsprotokoll werden in der Praxis getestet und angepasst.
 
 **v1:** Server, Import, MCP-Werkzeuge (lesen und schreiben), App als Client, Umsteck-Liste, Mehrfach-Verschieben, neue Projektanweisungen. Der Managementchat entfällt. Decklisten ändert nur Claude.

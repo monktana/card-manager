@@ -11,7 +11,7 @@ Stand 11.12.2026. Ziel: Claude-Projekt und App arbeiten auf derselben Datenbank.
 - **Preise (v2):** Deutsche Drucke haben bei Scryfall keine Preise (Stichprobe: 5 von 5). Der Preis kommt dann vom englischen Druck mit gleichem Set und gleicher Nummer.
 - **Scan-Sitzung:** Sie verweist auf lokale Eintrags-IDs und bucht jeden Treffer sofort. Beides geht nicht mehr, wenn der Server führt (siehe Phase 4).
 
-## Phase 0: Durchstich
+## Phase 0: Durchstich (abgeschlossen 11.12.2026)
 
 Das größte Risiko zuerst: Kommt claude.ai per OAuth an einen Dienst auf dem Hetzner-Server?
 
@@ -23,10 +23,11 @@ Das größte Risiko zuerst: Kommt claude.ai per OAuth an einen Dienst auf dem He
 
 ## Phase 1: Datenbank und Import
 
-- Schema mit Migrationen: Karten, Druckversionen, Rulings, Lagerorte, Einträge, Decklisten, Tausche, Umsteck-Liste, Änderungsprotokoll
+- Schema mit Migrationen: Lagerorte, Einträge, Decklisten, Änderungsprotokoll. Tausche und Umsteck-Liste kommen in Phase 3 dazu.
+- Kartendaten in einer eigenen Datei `cards.db`, die bei jedem Abruf neu gebaut und ausgetauscht wird
 - Täglicher Scryfall-Import, der bei einem Fehler den alten Stand behält
 - CSV-Import, beliebig oft wiederholbar: *Aus Decks* wird zu „ohne Lagerort“, die Deck-Lagerorte werden zu Decklisten
-- Nächtliches Backup auf das Volume, 14 Tage
+- Nächtliches Backup auf die Serverplatte, 14 Tage
 
 **Fertig, wenn** der Import 1.681 Karten ergibt, die Zahlen je Lagerort mit der CSV übereinstimmen und sich ein Backup wiederherstellen lässt.
 

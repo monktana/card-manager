@@ -19,6 +19,14 @@ class ConfigError(Exception):
     pass
 
 
+def db_path_from(env: Mapping[str, str] = os.environ) -> Path:
+    return Path(env.get("DB_PATH", "card-manager.db"))
+
+
+def backup_dir_from(env: Mapping[str, str] = os.environ) -> Path:
+    return Path(env["BACKUP_DIR"]) if env.get("BACKUP_DIR") else db_path_from(env).parent / "backups"
+
+
 @dataclass(frozen=True)
 class Settings:
     public_url: str
@@ -52,5 +60,5 @@ class Settings:
         return cls(
             public_url=env["PUBLIC_URL"].rstrip("/"),
             login_password=env["LOGIN_PASSWORD"],
-            db_path=Path(env.get("DB_PATH", "card-manager.db")),
+            db_path=db_path_from(env),
         )

@@ -1,6 +1,6 @@
 # Server
 
-MCP-Connector für Claude, später auch die API der App. In Phase 0 gibt es nur das Testwerkzeug `ping`.
+MCP-Connector für Claude, später auch die API der App. Bisher gibt es das Werkzeug `ping`, den Import der Sammlung und die Kartendaten von Scryfall.
 
 ## Entwickeln
 
@@ -23,15 +23,48 @@ uv run uvicorn card_manager.app:from_env --factory
 | `PUBLIC_URL` | Öffentliche Adresse ohne Pfad, z. B. `https://cards.example.com`. Die einzige Stelle, an der die Domain steht. |
 | `LOGIN_PASSWORD` | Passwort, mit dem die Verbindung in Claude bestätigt wird, mindestens 16 Zeichen |
 | `DB_PATH` | Pfad der SQLite-Datei, im Container `/data/card-manager.db` |
+| `BACKUP_DIR` | Ordner für Sicherungen, sonst `backups` neben der Datenbank |
 
 ## Deployment mit Coolify
 
 1. **DNS:** A-Eintrag der Subdomain auf die IP des App-Servers (nicht des Coolify-Servers).
-2. **Anwendung anlegen:** Repo auswählen, Build Pack *Dockerfile*, Base Directory `/server`, Port `8000`.
-3. **Domain:** die Adresse mit `https://` eintragen.
-4. **Umgebungsvariablen:** `PUBLIC_URL` und `LOGIN_PASSWORD`, beide nur zur Laufzeit, nicht als Build-Variable.
-5. **Speicher:** *Volume Mount* mit Ziel `/data`. Kein Bind Mount, sonst darf der Dienst dort nicht schreiben (er läuft nicht als root).
-6. **Deployen** und `https://<domain>/health` öffnen. Dort muss `{"status":"ok"}` stehen.
+2. **Ordner anlegen**, per SSH auf dem App-Server. Der Dienst läuft als Nutzer 10001, nicht als root:
+
+   ```bash
+   sudo mkdir -p /mnt/app-data/card-manager /var/backups/card-manager
+   sudo chown 10001:10001 /mnt/app-data/card-manager /var/backups/card-manager
+   ```
+3. **Anwendung anlegen:** Build Pack *Dockerfile*, Base Directory `/server`, Dockerfile Location `/Dockerfile`, Port `8000`.
+4. **Domain:** die Adresse mit `https://` eintragen.
+5. **Umgebungsvariablen:** `PUBLIC_URL`, `LOGIN_PASSWORD` und `BACKUP_DIR=/backups`. Im Passwort nur Buchstaben und Ziffern, weil Coolify ein `$` als Variable deutet.
+6. **Speicher:** zwei *Directory Mounts*, `/mnt/app-data/card-manager` auf `/data` und `/var/backups/card-manager` auf `/backups`. Die Sicherungen liegen auf der Serverplatte, weil Hetzner-Backups angehängte Volumes nicht enthalten.
+7. **Deployen** und `https://<domain>/health` öffnen. Dort muss `{"status":"ok"}` stehen.
+
+## Sammlung importieren
+
+`sammlung.csv` aus der App nach `/mnt/app-data/card-manager/` auf den Server kopieren, dann in Coolify im *Terminal* der Anwendung:
+
+```bash
+card-manager import /data/sammlung.csv
+```
+
+Ein weiterer Import braucht `--ersetzen` und verwirft Sammlung und Decklisten auf dem Server. Vorher wird gesichert. `card-manager status` zeigt den aktuellen Stand.
+
+Kartendaten (täglich) und Sicherung (nachts) laufen von selbst. Von Hand: `card-manager scryfall` und `card-manager backup`.
+
+## Sicherung wiederherstellen
+
+In Coolify die Anwendung stoppen, dann auf dem App-Server:
+
+```bash
+cd /mnt/app-data/card-manager
+sudo mv card-manager.db card-manager.db.alt
+sudo rm -f card-manager.db-wal card-manager.db-shm
+sudo cp /var/backups/card-manager/card-manager-<Datum>.db card-manager.db
+sudo chown 10001:10001 card-manager.db
+```
+
+Danach die Anwendung wieder starten und mit `ping` prüfen. `cards.db` muss nicht gesichert werden, sie wird neu geladen.
 
 ## In Claude verbinden
 

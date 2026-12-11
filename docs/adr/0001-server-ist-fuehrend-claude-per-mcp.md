@@ -12,5 +12,5 @@ Bisher war die Android-App der einzige Ort der Sammlung, und Claude bekam Export
 ## Consequences
 
 - Ein claude.ai-Connector wird aus Anthropics Cloud aufgerufen. Der Dienst braucht deshalb öffentliches HTTPS (Traefik über Coolify) und einen eigenen Ein-Nutzer-OAuth-Flow, weil es keinen Identity-Provider gibt.
-- Coolify sichert die SQLite-Datei nicht. Ein nächtliches `sqlite3 .backup` auf das Hetzner-Volume plus die Hetzner-Server-Backups übernehmen das.
+- Coolify sichert die SQLite-Datei nicht. Eine nächtliche Sicherung auf die Serverplatte plus die Hetzner-Server-Backups übernehmen das. Angehängte Volumes sind in den Hetzner-Backups nicht enthalten.
 - Kartendaten kommen aus den Scryfall-Bulk-Daten auf dem Server und werden nicht mehr am Eintrag gespeichert.

@@ -4,6 +4,7 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from importlib.metadata import version
+from pathlib import Path
 
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions, RevocationOptions
 from mcp.server.mcpserver import MCPServer
@@ -12,15 +13,17 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
-from card_manager import login_page
+from card_manager import backup, jobs, login_page
 from card_manager.auth import LoginExpired, LoginLocked, SingleUserProvider, WrongPassword
-from card_manager.config import Settings
+from card_manager.config import Settings, backup_dir_from
 from card_manager.db import Database
 
 VERSION = version("card-manager")
 
 
-def create_app(settings: Settings, clock: Callable[[], float] = time.time) -> Starlette:
+def create_app(
+    settings: Settings, clock: Callable[[], float] = time.time, backup_dir: Path | None = None
+) -> Starlette:
     db = Database(settings.db_path)
     with db.transaction() as con:
         con.execute("INSERT INTO server_starts VALUES (?)", (datetime.now(UTC).isoformat(timespec="seconds"),))
@@ -29,7 +32,7 @@ def create_app(settings: Settings, clock: Callable[[], float] = time.time) -> St
     server = MCPServer(
         "Card Manager",
         version=VERSION,
-        instructions="Magic-Sammlung und Decks. Bisher gibt es nur das Testwerkzeug ping.",
+        instructions="Magic-Sammlung und Decks. Bisher gibt es nur das Werkzeug ping.",
         auth_server_provider=provider,
         auth=AuthSettings(
             issuer_url=settings.public_url,
@@ -44,8 +47,20 @@ def create_app(settings: Settings, clock: Callable[[], float] = time.time) -> St
     def ping() -> dict[str, str | int]:
         """Prüft die Verbindung zum Card Manager. Ändert nichts."""
         with db.transaction() as con:
-            row = con.execute("SELECT COUNT(*) AS n, MIN(started_at) AS first FROM server_starts").fetchone()
-        return {"status": "ok", "version": VERSION, "starts": row["n"], "daten_seit": row["first"]}
+            starts = con.execute("SELECT COUNT(*) FROM server_starts").fetchone()[0]
+            owned = con.execute("SELECT COALESCE(SUM(quantity), 0) FROM entries").fetchone()[0]
+            decks = con.execute("SELECT COUNT(*) FROM decklists").fetchone()[0]
+            cards_at = con.execute("SELECT value FROM cards.meta WHERE key = 'updated_at'").fetchone()
+        newest = backup.newest(backup_dir) if backup_dir else None
+        return {
+            "status": "ok",
+            "version": VERSION,
+            "starts": starts,
+            "karten_in_der_sammlung": owned,
+            "decklisten": decks,
+            "scryfall_stand": cards_at[0] if cards_at else "noch nicht geladen",
+            "letztes_backup": newest.name if newest else "keines",
+        }
 
     @server.custom_route("/health", methods=["GET"])
     async def health(_: Request) -> Response:
@@ -89,4 +104,8 @@ def create_app(settings: Settings, clock: Callable[[], float] = time.time) -> St
 
 
 def from_env() -> Starlette:
-    return create_app(Settings.from_env())
+    settings = Settings.from_env()
+    backup_dir = backup_dir_from()
+    app = create_app(settings, backup_dir=backup_dir)
+    jobs.start(settings.db_path, backup_dir)
+    return app

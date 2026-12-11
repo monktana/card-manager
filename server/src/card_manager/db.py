@@ -1,9 +1,15 @@
-"""SQLite-Zugriff mit einfachen, nummerierten Migrationen."""
+"""SQLite-Zugriff mit einfachen, nummerierten Migrationen.
+
+Es gibt zwei Dateien: die eigenen Daten (Sammlung, Decks, Anmeldung) und daneben `cards.db` mit den
+Kartendaten von Scryfall. Die zweite ist hier nur lesend als Schema `cards` eingebunden.
+"""
 
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+
+from card_manager import carddb
 
 # Nur anhängen, nie ändern: Die Position ist die Datenbankversion.
 MIGRATIONS = [
@@ -23,6 +29,34 @@ MIGRATIONS = [
         client_id TEXT NOT NULL, resource TEXT NOT NULL, expires_at REAL NOT NULL
     );
     """,
+    """
+    CREATE TABLE locations (
+        id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('deck', 'bulk')), name TEXT NOT NULL,
+        UNIQUE (kind, name)
+    );
+    CREATE TABLE entries (
+        id INTEGER PRIMARY KEY, scryfall_id TEXT NOT NULL, oracle_id TEXT NOT NULL, name TEXT NOT NULL,
+        foil INTEGER NOT NULL, proxy INTEGER NOT NULL, location_id INTEGER REFERENCES locations (id),
+        quantity INTEGER NOT NULL CHECK (quantity > 0), added_at TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX entries_identity ON entries (scryfall_id, foil, proxy, COALESCE(location_id, 0));
+    CREATE INDEX entries_oracle ON entries (oracle_id);
+    CREATE TABLE decklists (
+        id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
+        location_id INTEGER UNIQUE REFERENCES locations (id), created_at TEXT NOT NULL
+    );
+    CREATE TABLE decklist_lines (
+        id INTEGER PRIMARY KEY, decklist_id INTEGER NOT NULL REFERENCES decklists (id) ON DELETE CASCADE,
+        oracle_id TEXT NOT NULL, name TEXT NOT NULL,
+        section TEXT NOT NULL CHECK (section IN ('commander', 'deck', 'kandidaten')), category TEXT,
+        quantity INTEGER NOT NULL CHECK (quantity > 0), proxy_planned INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (decklist_id, oracle_id, section)
+    );
+    CREATE TABLE changelog (
+        id INTEGER PRIMARY KEY, decklist_id INTEGER NOT NULL REFERENCES decklists (id) ON DELETE CASCADE,
+        at TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL
+    );
+    """,
 ]
 
 
@@ -30,16 +64,19 @@ class Database:
     def __init__(self, path: Path):
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
+        self.cards_path = carddb.path_for(path)
+        carddb.ensure(self.cards_path)
         with self._connection() as con:
-            con.execute("PRAGMA journal_mode = WAL")
+            con.execute("PRAGMA main.journal_mode = WAL")
         self._migrate()
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
-        con = sqlite3.connect(self.path, isolation_level=None, timeout=10)
+        con = sqlite3.connect(self.path, isolation_level=None, timeout=10, uri=True)
         con.row_factory = sqlite3.Row
         try:
             con.execute("PRAGMA foreign_keys = ON")
+            con.execute("ATTACH DATABASE ? AS cards", (self.cards_path.resolve().as_uri() + "?mode=ro",))
             yield con
         finally:
             con.close()
