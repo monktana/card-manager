@@ -30,9 +30,9 @@ Android-App (nur Pixel 9, nur privat) zum Scannen von Magic-Karten in einer Hand
 - **Proxies (29.11.2026):** „Proxy“ gehört wie Foil zur Identität eines Eintrags; echte Karte und Proxy derselben Druckversion werden nie zusammengeführt. Setzen lässt es sich überall wie Foil (Proxy-Modus beim Scan-Start, Chip in den letzten Scans, Bearbeiten, manuelles Hinzufügen). Der feste Lagerort *Bulk: Proxies* wird automatisch angelegt und lässt sich weder umbenennen noch löschen. Was dort gescannt wird, ist automatisch Proxy. Beim Verschieben bleibt Proxy erhalten. Eine echte Karte, die nach *Proxies* soll, bleibt echt, und die App zeigt dazu einen Hinweis. Export: CSV-Spalte `proxy`, in der `.txt` eigene Gruppen `#! <Lagerort> (Proxies)` bzw. in *Proxies* `(echte Karten)`. Datenbankversion 2 mit Migration, alle vorhandenen Karten gelten als echt.
 - **Gleiche Karte hintereinander:** Karten werden in der Halterung auf einen Stapel geschoben, das Fach ist erst leer, wenn der Stapel entnommen wird. Dieselbe Druckversion zählt automatisch erst nach leerem Fach erneut. Für eine nachgeschobene gleiche Karte gibt es „+1“ in der grünen Statusleiste. Bewusst keine Bewegungserkennung, weil sie unbemerkt doppelt zählen könnte.
 
-## Umbau zum card-manager (beschlossen 11.12.2026, noch nicht umgesetzt)
+## Umbau zum card-manager (beschlossen 11.12.2026, umgestellt 12.12.2026)
 
-Dieses Repo wird zum Monorepo mit `app/` und `server/` namens *card-manager*. Bis zur Umstellung gelten die Abschnitte oben, sie beschreiben den heutigen Stand der App. Danach geht bei Widersprüchen dieser Abschnitt vor. Reihenfolge: `docs/plan-v1.md`. Begründung: `docs/adr/0001-server-ist-fuehrend-claude-per-mcp.md`.
+Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/`. Seit der Umstellung ist der Server führend, bei Widersprüchen zu den Abschnitten oben geht dieser Abschnitt vor. `scripts/scryfall` liegt archiviert unter `../scripts/archiv/scryfall`. Reihenfolge: `docs/plan-v1.md`. Begründung: `docs/adr/0001-server-ist-fuehrend-claude-per-mcp.md`.
 
 - **Führend ist der Server:** Python (FastAPI, MCP-SDK) mit SQLite, per Coolify auf dem Hetzner-App-Server, eigener Ein-Nutzer-OAuth-Flow. Die Domain kommt aus der Konfiguration, nie aus dem Code. Das Claude-Projekt greift per Remote-MCP-Connector zu, die App per API-Token.
 - **App als Client:** Room ist nur noch lokale Kopie. Ansehen geht offline, Bearbeiten nur online. Die Scan-Erkennung fragt weiter direkt bei Scryfall an, Scans warten bei fehlendem Netz in einer Warteschlange.
@@ -66,7 +66,7 @@ Dieses Repo wird zum Monorepo mit `app/` und `server/` namens *card-manager*. Bi
 
 ## Bauen
 
-**Seit Phase 4** heißt die App *Card Manager* und hat die Paket-ID `app.cardmanager`. Bis zur Umstellung läuft sie neben der alten Scanner-App (`app.cardscanner`), die führend bleibt. Room ist nur noch eine Kopie des Servers. Beim ersten Start fragt die App nach Serveradresse und Token (`APP_TOKEN`). Die Abschnitte unten beschreiben die alte App.
+**Seit Phase 4** heißt die App *Card Manager* und hat die Paket-ID `app.cardmanager`. Die alte Scanner-App (`app.cardscanner`) ist seit der Umstellung deinstalliert, ihre Daten sind außerhalb des Repos gesichert. Room ist nur noch eine Kopie des Servers. Beim ersten Start fragt die App nach Serveradresse und Token (`APP_TOKEN`). Die Abschnitte unten beschreiben die alte App.
 
 Android Studio installiert der Nutzer selbst. Gebaut wird per Gradle auf der Kommandozeile, installiert per `adb install` über Wireless-Debugging aufs Pixel 9.
 
