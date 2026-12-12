@@ -7,20 +7,22 @@ import app.cardscanner.data.CollectionExport
 import app.cardscanner.data.CollectionRepository
 import app.cardscanner.data.EntryWithLocation
 import app.cardscanner.data.LocationKind
+import app.cardscanner.data.ScanUpload
 import app.cardscanner.data.StorageLocation
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
-import java.io.File
-import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
+import java.time.LocalDate
 
+/** Sammlung, Lagerorte und Umsteck-Liste. Ändern geht nur mit Verbindung zum Server. */
 class CollectionViewModel(
     private val repository: CollectionRepository,
     private val scryfall: ScryfallClient,
@@ -35,8 +37,21 @@ class CollectionViewModel(
     val locations = repository.locations
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Fehlermeldung beim Speichern, z. B. wenn es die Karte in der Sprache nicht gibt. */
+    val moves = repository.moves
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val status = repository.status
+
+    /** Läuft gerade eine Anfrage an den Server? Dann sind Knöpfe gesperrt. */
+    val busy = MutableStateFlow(false)
+
+    /** Fehlermeldung im Bearbeiten-Dialog, z. B. ohne Verbindung. */
     val error = MutableStateFlow<String?>(null)
+
+    /** Meldung über der Liste, z. B. nach Export oder Verschieben. */
+    val notice = MutableStateFlow<String?>(null)
+
+    fun refresh() = act(onError = { notice.value = it }) { repository.refresh() }
 
     fun save(
         item: EntryWithLocation,
@@ -46,43 +61,34 @@ class CollectionViewModel(
         lang: String,
         location: LocationChoice,
         onDone: () -> Unit,
-    ) {
-        viewModelScope.launch {
-            val entry = item.entry
-            val card = if (lang != entry.lang) {
-                try {
-                    scryfall.inLanguage(entry.setCode, entry.collectorNumber, lang)
-                        ?: return@launch fail("Scryfall kennt ${entry.setCode.uppercase()} ${entry.collectorNumber} nicht auf ${lang.uppercase()}.")
-                } catch (e: IOException) {
-                    return@launch fail("Scryfall nicht erreichbar: ${e.message}")
-                }
-            } else {
-                null
-            }
-            repository.saveEntry(entry.id, quantity, foil, repository.resolve(location), card, proxy)
-            error.value = null
-            onDone()
+    ) = act(onError = { error.value = it }) {
+        val entry = item.entry
+        val card = if (lang != entry.lang) {
+            scryfall.inLanguage(entry.setCode, entry.collectorNumber, lang)
+                ?: throw IOException("Scryfall kennt ${entry.setCode.uppercase()} ${entry.collectorNumber} nicht auf ${lang.uppercase()}.")
+        } else {
+            null
         }
+        repository.saveEntry(entry.id, quantity, foil, proxy, repository.resolve(location), card)
+        error.value = null
+        onDone()
     }
 
-    /** Verschiebt [count] Exemplare in einen anderen Lagerort; Foil bleibt, wie es ist. */
-    fun move(item: EntryWithLocation, count: Int, target: LocationChoice, onDone: () -> Unit) {
-        viewModelScope.launch {
+    /** Verschiebt [count] Exemplare in einen anderen Lagerort; Foil und Proxy bleiben, wie sie sind. */
+    fun move(item: EntryWithLocation, count: Int, target: LocationChoice, onDone: () -> Unit) =
+        act(onError = { error.value = it }) {
             val e = item.entry
             val targetId = repository.resolve(target)
             if (targetId != e.locationId) {
-                repository.moveCopies(e.id, count, e.foil, targetId)
+                repository.move(mapOf(e.id to count), targetId)
                 notice.value = "$count × ${e.printedName ?: e.name} nach „${target.label}“ verschoben."
             }
             onDone()
         }
-    }
 
-    fun delete(item: EntryWithLocation, onDone: () -> Unit) {
-        viewModelScope.launch {
-            repository.delete(item.entry.id)
-            onDone()
-        }
+    fun delete(item: EntryWithLocation, onDone: () -> Unit) = act(onError = { error.value = it }) {
+        repository.delete(listOf(item.entry.id))
+        onDone()
     }
 
     // --- Lagerorte verwalten -------------------------------------------------------------
@@ -92,7 +98,7 @@ class CollectionViewModel(
 
     fun createLocation(kind: LocationKind, name: String) {
         if (name.isBlank()) return
-        viewModelScope.launch { repository.location(kind, name) }
+        act(onError = { notice.value = it }) { repository.location(kind, name) }
     }
 
     /** Benennt um; gibt es den Namen schon, kommt [onConflict], erst mit merge = true wird zusammengeführt. */
@@ -106,7 +112,7 @@ class CollectionViewModel(
         onDone: () -> Unit,
     ) {
         if (name.isBlank()) return
-        viewModelScope.launch {
+        act(onError = { notice.value = it; onDone() }) {
             when (val result = repository.renameLocation(id, kind, name, merge)) {
                 CollectionRepository.RenameResult.Done -> onDone()
                 is CollectionRepository.RenameResult.Conflict -> onConflict(result.existing)
@@ -115,12 +121,11 @@ class CollectionViewModel(
         }
     }
 
-    fun deleteLocation(id: Long, target: StorageLocation?, onDone: () -> Unit) {
-        viewModelScope.launch {
+    fun deleteLocation(id: Long, target: StorageLocation?, onDone: () -> Unit) =
+        act(onError = { notice.value = it; onDone() }) {
             repository.deleteLocation(id, target?.id)
             onDone()
         }
-    }
 
     // --- Mehrfachauswahl ----------------------------------------------------------------
 
@@ -144,23 +149,41 @@ class CollectionViewModel(
     fun deleteSelected() {
         val ids = selected.value
         if (ids.isEmpty()) return
-        viewModelScope.launch {
-            val cards = entries.value.filter { it.entry.id in ids }.sumOf { it.entry.quantity }
+        val cards = entries.value.filter { it.entry.id in ids }.sumOf { it.entry.quantity }
+        act(onError = { notice.value = it }) {
             repository.delete(ids)
             selected.value = emptySet()
             notice.value = "${ids.size} Einträge ($cards Karten) gelöscht."
         }
     }
 
-    // --- Export / Import ---------------------------------------------------------------
+    /** Verschiebt alle Exemplare der ausgewählten Einträge, z. B. einen Stapel aus „ohne Lagerort“ in eine Box. */
+    fun moveSelected(target: LocationChoice) {
+        val chosen = entries.value.filter { it.entry.id in selected.value }
+        if (chosen.isEmpty()) return
+        act(onError = { notice.value = it }) {
+            val targetId = repository.resolve(target)
+            val parts = chosen.filter { it.entry.locationId != targetId }.associate { it.entry.id to it.entry.quantity }
+            if (parts.isNotEmpty()) repository.move(parts, targetId)
+            selected.value = emptySet()
+            notice.value = "${parts.values.sum()} Karten nach „${target.label}“ verschoben."
+        }
+    }
 
-    /** Meldung nach Export oder Import. */
-    val notice = MutableStateFlow<String?>(null)
+    // --- Umsteck-Liste ------------------------------------------------------------------
 
-    data class PendingImport(val rows: List<CollectionExport.ImportRow>, val existingEntries: Int)
+    fun checkOff(ids: Set<Long>, onDone: () -> Unit) = act(onError = { notice.value = it }) {
+        repository.checkOff(ids)
+        onDone()
+    }
 
-    /** CSV gelesen, wartet auf „Ersetzen“ oder „Ergänzen“. */
-    val pendingImport = MutableStateFlow<PendingImport?>(null)
+    // --- Warteschlange ------------------------------------------------------------------
+
+    fun retry(upload: ScanUpload) = act(onError = { notice.value = it }) { repository.retry(upload) }
+
+    fun discard(upload: ScanUpload) = repository.discard(upload)
+
+    // --- Export ---------------------------------------------------------------------------
 
     /** Schreibt sammlung.txt und sammlung.csv nach [dir] und gibt beide Dateien zurück. */
     suspend fun writeExport(dir: File): List<File> {
@@ -174,28 +197,19 @@ class CollectionViewModel(
         }
     }
 
-    fun readImport(text: String) {
+    /** Führt eine Änderung aus; Fehler (meist: kein Netz) landen in [onError], nichts wird halb geändert. */
+    private fun act(onError: (String) -> Unit, block: suspend () -> Unit) {
+        if (busy.value) return
+        busy.value = true
         viewModelScope.launch {
             try {
-                val rows = withContext(Dispatchers.Default) { CollectionExport.parseCsv(text) }
-                pendingImport.value = PendingImport(rows, repository.entryCount())
-            } catch (e: CollectionExport.ImportException) {
-                notice.value = "Import abgebrochen: ${e.message}"
+                block()
+            } catch (e: IOException) {
+                onError(e.message ?: "Fehler beim Speichern.")
+            } finally {
+                busy.value = false
             }
         }
-    }
-
-    fun confirmImport(replace: Boolean) {
-        val pending = pendingImport.value ?: return
-        pendingImport.value = null
-        viewModelScope.launch {
-            val count = repository.import(pending.rows, replace)
-            notice.value = "$count Karten importiert" + if (replace) " (Sammlung ersetzt)." else " (ergänzt)."
-        }
-    }
-
-    private fun fail(message: String) {
-        error.value = message
     }
 
     private fun EntryWithLocation.matches(q: String): Boolean {

@@ -59,6 +59,13 @@ fun LocationsScreen(viewModel: CollectionViewModel, activeSessionLocationId: Lon
                 TextButton(onClick = onClose) { Text("← Zurück") }
                 Text("Lagerorte", style = MaterialTheme.typography.titleMedium)
             }
+            val notice by viewModel.notice.collectAsState()
+            notice?.let {
+                Text(
+                    it, color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.clickable { viewModel.notice.value = null }.padding(horizontal = 16.dp),
+                )
+            }
             if (stats.isEmpty()) {
                 Text("Noch keine Lagerorte. Lege einen mit + an.", modifier = Modifier.padding(24.dp))
             }

@@ -9,11 +9,12 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "app.cardscanner"
+        // Eigene Paket-ID: Läuft bis zur Umstellung neben der alten Scanner-App, ohne sie zu ersetzen.
+        applicationId = "app.cardmanager"
         minSdk = 35
         targetSdk = 37
         versionCode = 1
-        versionName = "0.2-mvp"
+        versionName = "0.3-client"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -74,6 +75,8 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
 
     testImplementation("junit:junit:4.13.2")
+    // Echtes org.json für JVM-Tests; das aus dem Android-SDK ist dort nur ein Gerüst.
+    testImplementation("org.json:json:20250517")
 
     // Datenbanktests laufen auf dem Pixel: ./gradlew connectedDebugAndroidTest
     androidTestImplementation("androidx.test:runner:1.7.0")

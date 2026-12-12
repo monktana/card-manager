@@ -48,7 +48,12 @@ import app.cardscanner.data.EntryWithLocation
 import app.cardscanner.data.StorageLocation
 
 @Composable
-fun CollectionScreen(viewModel: CollectionViewModel, onAddManually: () -> Unit, onManageLocations: () -> Unit) {
+fun CollectionScreen(
+    viewModel: CollectionViewModel,
+    onAddManually: () -> Unit,
+    onManageLocations: () -> Unit,
+    onConnect: () -> Unit,
+) {
     val entries by viewModel.entries.collectAsState()
     val locations by viewModel.locations.collectAsState()
     val query by viewModel.query.collectAsState()
@@ -56,6 +61,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, onAddManually: () -> Unit, 
     val selected by viewModel.selected.collectAsState()
     val selecting = selected.isNotEmpty()
     var confirmDelete by remember { mutableStateOf(false) }
+    var movingSelected by remember { mutableStateOf(false) }
 
     BackHandler(enabled = selecting) { viewModel.clearSelection() }
 
@@ -66,6 +72,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, onAddManually: () -> Unit, 
                     count = selected.size,
                     onSelectAll = viewModel::selectAllVisible,
                     onDelete = { confirmDelete = true },
+                    onMove = { movingSelected = true },
                     onCancel = viewModel::clearSelection,
                 )
             } else {
@@ -77,9 +84,10 @@ fun CollectionScreen(viewModel: CollectionViewModel, onAddManually: () -> Unit, 
                         singleLine = true,
                         modifier = Modifier.weight(1f).padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
                     )
-                    CollectionMenu(viewModel, onManageLocations)
+                    CollectionMenu(viewModel, onManageLocations, onConnect)
                 }
             }
+            SyncLine(viewModel)
             val notice by viewModel.notice.collectAsState()
             notice?.let {
                 Text(
@@ -142,6 +150,18 @@ fun CollectionScreen(viewModel: CollectionViewModel, onAddManually: () -> Unit, 
         )
     }
 
+    if (movingSelected) {
+        MoveSelectedDialog(
+            entries = entries.filter { it.entry.id in selected },
+            locations = locations,
+            onMove = {
+                movingSelected = false
+                viewModel.moveSelected(it)
+            },
+            onDismiss = { movingSelected = false },
+        )
+    }
+
     editing?.let { item ->
         EditEntrySheet(
             item = item,
@@ -156,7 +176,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, onAddManually: () -> Unit, 
 }
 
 @Composable
-private fun SelectionBar(count: Int, onSelectAll: () -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
+private fun SelectionBar(count: Int, onSelectAll: () -> Unit, onDelete: () -> Unit, onMove: () -> Unit, onCancel: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -164,6 +184,7 @@ private fun SelectionBar(count: Int, onSelectAll: () -> Unit, onDelete: () -> Un
         TextButton(onClick = onCancel) { Text("✕") }
         Text("$count ausgewählt", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         TextButton(onClick = onSelectAll) { Text("Alle") }
+        TextButton(onClick = onMove) { Text("Verschieben") }
         Button(onClick = onDelete, modifier = Modifier.padding(end = 8.dp)) { Text("Löschen") }
     }
 }
@@ -208,6 +229,78 @@ private fun EntryRow(
         }
         Text("×${e.quantity}", style = MaterialTheme.typography.titleMedium)
     }
+}
+
+/** Wie aktuell die Kopie ist und ob Scans warten. Ein Tipp lädt neu. */
+@Composable
+private fun SyncLine(viewModel: CollectionViewModel) {
+    val status by viewModel.status.collectAsState()
+    val busy by viewModel.busy.collectAsState()
+    var showQueue by remember { mutableStateOf(false) }
+    val waiting = status.pending.count { it.error == null }
+    val failed = status.pending.count { it.error != null }
+    val parts = listOfNotNull(
+        if (busy) "Lädt …" else status.loadedAt?.let { "Stand ${timeOf(it)}" } ?: "Noch nicht geladen",
+        "$waiting Scans warten".takeIf { waiting > 0 },
+        "$failed Scans abgelehnt".takeIf { failed > 0 },
+        status.problem,
+    )
+    Text(
+        parts.joinToString(" · ") + " · ↻",
+        style = MaterialTheme.typography.labelMedium,
+        color = if (failed > 0 || status.problem != null) Color(0xFFFFB74D) else Color.Gray,
+        modifier = Modifier.fillMaxWidth()
+            .clickable { if (failed > 0) showQueue = true else viewModel.refresh() }
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    )
+    if (showQueue) {
+        AlertDialog(
+            onDismissRequest = { showQueue = false },
+            title = { Text("Abgelehnte Scans") },
+            text = {
+                Column {
+                    status.pending.filter { it.error != null }.forEach { upload ->
+                        Text("${upload.label}: ${upload.cards} Karten", fontWeight = FontWeight.Bold)
+                        Text(upload.error.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                        Row {
+                            TextButton(onClick = { viewModel.retry(upload) }) { Text("Erneut senden") }
+                            TextButton(onClick = { viewModel.discard(upload) }) { Text("Verwerfen") }
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showQueue = false }) { Text("Schließen") } },
+        )
+    }
+}
+
+private fun timeOf(millis: Long): String =
+    java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+        .withNano(0).withSecond(0).toString()
+
+/** Verschiebt alle Exemplare der ausgewählten Einträge in einen Lagerort. */
+@Composable
+private fun MoveSelectedDialog(
+    entries: List<EntryWithLocation>,
+    locations: List<StorageLocation>,
+    onMove: (LocationChoice) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var target by remember { mutableStateOf<LocationChoice>(LocationChoice.None) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Auswahl verschieben") },
+        text = {
+            Column {
+                Text("${entries.size} Einträge mit ${entries.sumOf { it.entry.quantity }} Karten, alle Exemplare.")
+                LocationField(target, locations) { target = it }
+                RealCardToProxiesHint(target, entries.all { it.entry.proxy })
+            }
+        },
+        confirmButton = { TextButton(onClick = { onMove(target) }) { Text("Verschieben") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
 }
 
 /** Verschiebt einen Teil der Exemplare in einen anderen Lagerort, z. B. 1 von 3 aus der Box ins Deck. */

@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -18,6 +21,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,13 +32,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.compose.runtime.collectAsState
 import app.cardscanner.scan.ScanController
 import app.cardscanner.ui.CollectionScreen
-import app.cardscanner.ui.ScanTab
 import app.cardscanner.ui.CollectionViewModel
+import app.cardscanner.ui.ConnectScreen
 import app.cardscanner.ui.LocationsScreen
 import app.cardscanner.ui.ManualSearchScreen
+import app.cardscanner.ui.MovesScreen
+import app.cardscanner.ui.ScanTab
 import app.cardscanner.ui.SearchViewModel
 
 class MainActivity : ComponentActivity() {
@@ -53,14 +59,28 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
+                var connecting by rememberSaveable { mutableStateOf(!app.settings.configured) }
+                if (connecting) {
+                    ConnectScreen(
+                        app.settings, app.repository,
+                        onDone = if (app.settings.configured) ({ connecting = false }) else null,
+                        onConnected = { connecting = false },
+                    )
+                    return@MaterialTheme
+                }
                 val collectionViewModel: CollectionViewModel = viewModel(factory = factory)
                 val locations by collectionViewModel.locations.collectAsState()
+                val status by collectionViewModel.status.collectAsState()
                 val scanState by controller.state.collectAsState()
+                // Beim Öffnen den aktuellen Stand holen; ohne Netz bleibt die Kopie.
+                LaunchedEffect(Unit) { collectionViewModel.refresh() }
+                val target = scanState.session?.target
                 AppRoot(
-                    scan = { ScanTab(controller, locations, this@MainActivity) },
+                    scan = { ScanTab(controller, locations, status, this@MainActivity) },
                     collectionViewModel = collectionViewModel,
                     searchViewModel = viewModel(factory = factory),
-                    activeSessionLocationId = scanState.session?.locationId,
+                    activeSessionLocationId = locations.find { it.kind == target?.kind && it.name == target.name }?.id,
+                    onConnect = { connecting = true },
                 )
             }
         }
@@ -72,7 +92,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val label: String) { SCAN("Scannen"), COLLECTION("Sammlung") }
+private enum class Tab(val label: String) { SCAN("Scannen"), COLLECTION("Sammlung"), MOVES("Umstecken") }
 
 @Composable
 private fun AppRoot(
@@ -80,10 +100,12 @@ private fun AppRoot(
     collectionViewModel: CollectionViewModel,
     searchViewModel: SearchViewModel,
     activeSessionLocationId: Long?,
+    onConnect: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.SCAN) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var managingLocations by rememberSaveable { mutableStateOf(false) }
+    val moves by collectionViewModel.moves.collectAsState()
 
     Scaffold(
         bottomBar = {
@@ -93,7 +115,16 @@ private fun AppRoot(
                         NavigationBarItem(
                             selected = tab == t,
                             onClick = { tab = t },
-                            icon = { Icon(if (t == Tab.SCAN) Icons.Filled.Search else Icons.Filled.List, contentDescription = null) },
+                            icon = {
+                                val icon = when (t) {
+                                    Tab.SCAN -> Icons.Filled.Search
+                                    Tab.COLLECTION -> Icons.Filled.List
+                                    Tab.MOVES -> Icons.Filled.CheckCircle
+                                }
+                                BadgedBox(badge = { if (t == Tab.MOVES && moves.isNotEmpty()) Badge { Text("${moves.size}") } }) {
+                                    Icon(icon, contentDescription = null)
+                                }
+                            },
                             label = { Text(t.label) },
                         )
                     }
@@ -110,10 +141,12 @@ private fun AppRoot(
                     onClose = { managingLocations = false },
                 )
                 tab == Tab.SCAN -> scan()
+                tab == Tab.MOVES -> MovesScreen(collectionViewModel)
                 else -> CollectionScreen(
                     collectionViewModel,
                     onAddManually = { searching = true },
                     onManageLocations = { managingLocations = true },
+                    onConnect = onConnect,
                 )
             }
         }

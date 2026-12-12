@@ -1,0 +1,65 @@
+package app.cardscanner.data
+
+import org.json.JSONObject
+import java.time.OffsetDateTime
+
+/** Der Stand des Servers, umgesetzt in die Tabellen der lokalen Kopie. */
+data class Snapshot(
+    val locations: List<StorageLocation>,
+    val entries: List<CollectionEntry>,
+    val moves: List<OpenMove>,
+) {
+    companion object {
+        fun parse(stand: JSONObject): Snapshot {
+            val locations = stand.getJSONArray("lagerorte").objects().map {
+                StorageLocation(id = it.getLong("id"), kind = kindOf(it.getString("art")), name = it.getString("name"))
+            }
+            val entries = stand.getJSONArray("eintraege").objects().map {
+                val added = parseTime(it.optString("hinzugefuegt"))
+                CollectionEntry(
+                    id = it.getLong("id"),
+                    scryfallId = it.getString("scryfall_id"),
+                    oracleId = it.optStringOrNull("oracle_id"),
+                    name = it.getString("name"),
+                    printedName = it.optStringOrNull("printed_name"),
+                    setCode = it.optString("set_code"),
+                    setName = it.optString("set_name"),
+                    collectorNumber = it.optString("collector_number"),
+                    lang = it.optString("lang"),
+                    imageUrl = it.optStringOrNull("image_url"),
+                    foil = it.getBoolean("foil"),
+                    proxy = it.getBoolean("proxy"),
+                    locationId = if (it.isNull("lagerort_id")) null else it.getLong("lagerort_id"),
+                    quantity = it.getInt("anzahl"),
+                    addedAt = added,
+                    updatedAt = added,
+                )
+            }
+            val moves = stand.getJSONArray("umstecken").objects().map {
+                OpenMove(
+                    id = it.getLong("nummer"),
+                    deck = it.getString("deck"),
+                    card = it.getString("karte"),
+                    quantity = it.getInt("anzahl"),
+                    printing = it.getString("druck"),
+                    source = it.getString("von"),
+                    target = it.getString("nach"),
+                    foil = it.optBoolean("foil"),
+                    proxy = it.optBoolean("proxy"),
+                )
+            }
+            return Snapshot(locations, entries, moves)
+        }
+
+        fun kindOf(art: String) = if (art == "deck") LocationKind.DECK else LocationKind.BULK
+
+        fun artOf(kind: LocationKind) = if (kind == LocationKind.DECK) "deck" else "bulk"
+
+        private fun parseTime(text: String): Long =
+            runCatching { OffsetDateTime.parse(text).toInstant().toEpochMilli() }.getOrDefault(0L)
+    }
+}
+
+internal fun org.json.JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }
+
+internal fun JSONObject.optStringOrNull(key: String): String? = if (isNull(key)) null else optString(key).ifEmpty { null }

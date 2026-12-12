@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [StorageLocation::class, CollectionEntry::class], version = 2)
+@Database(entities = [StorageLocation::class, CollectionEntry::class, OpenMove::class], version = 3)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun collectionDao(): CollectionDao
@@ -25,11 +25,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        // Die Sammlung existiert nur hier. Schemaänderungen brauchen eine Migration,
-        // nie fallbackToDestructiveMigration.
+        /** Version 3: Umsteck-Liste vom Server. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS moves (id INTEGER NOT NULL, deck TEXT NOT NULL, card TEXT NOT NULL, " +
+                        "quantity INTEGER NOT NULL, printing TEXT NOT NULL, source TEXT NOT NULL, target TEXT NOT NULL, " +
+                        "foil INTEGER NOT NULL, proxy INTEGER NOT NULL, PRIMARY KEY(id))",
+                )
+            }
+        }
+
+        // Seit Phase 4 ist das nur eine Kopie des Servers. Migrationen trotzdem, damit die App offline
+        // nach einem Update nicht leer dasteht.
         fun open(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "sammlung.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

@@ -63,31 +63,31 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
-import app.cardscanner.data.CollectionEntry
+import app.cardscanner.data.SyncStatus
 import app.cardscanner.data.LocationKind
 import app.cardscanner.data.StorageLocation
 import androidx.compose.material3.LinearProgressIndicator
 import app.cardscanner.scan.ScanController
 import app.cardscanner.scan.ScanPhase
 import app.cardscanner.scan.ScanSession
+import app.cardscanner.scan.ScannedCard
 
 /** Reiter „Scannen“: Startbildschirm oder laufende Sitzung. */
 @Composable
-fun ScanTab(controller: ScanController, locations: List<StorageLocation>, owner: LifecycleOwner) {
+fun ScanTab(controller: ScanController, locations: List<StorageLocation>, status: SyncStatus, owner: LifecycleOwner) {
     val state by controller.state.collectAsState()
     val session = state.session
     if (session == null) {
-        SessionStartScreen(locations) { location, foil, proxy, replace -> controller.start(location, foil, proxy, replace) }
+        SessionStartScreen(locations, status) { location, foil, proxy, replace -> controller.start(location, foil, proxy, replace) }
     } else {
-        // Wurde der Lagerort inzwischen umbenannt, den aktuellen Namen zeigen.
-        val label = locations.find { it.id == session.locationId }?.label ?: session.locationLabel
-        PermissionGate { ScanSessionScreen(controller, session.copy(locationLabel = label), owner) }
+        PermissionGate { ScanSessionScreen(controller, session, owner) }
     }
 }
 
 @Composable
 private fun SessionStartScreen(
     locations: List<StorageLocation>,
+    status: SyncStatus,
     onStart: (LocationChoice, foil: Boolean, proxy: Boolean, replaceDeck: Boolean) -> Unit,
 ) {
     var location by remember { mutableStateOf<LocationChoice>(LocationChoice.None) }
@@ -98,6 +98,14 @@ private fun SessionStartScreen(
 
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Neue Scan-Sitzung", style = MaterialTheme.typography.titleLarge)
+        val waiting = status.pending.filter { it.error == null }
+        if (waiting.isNotEmpty()) {
+            Text(
+                "${waiting.size} beendete Sitzung(en) mit ${waiting.sumOf { it.cards }} Karten warten auf den Server. " +
+                    "Sie werden gesendet, sobald Netz da ist.",
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB74D),
+            )
+        }
         LocationField(location, locations) {
             location = it
             replace = false
@@ -115,8 +123,8 @@ private fun SessionStartScreen(
             }
             if (replace) {
                 Text(
-                    "Beim Beenden bleibt im Deck nur, was du jetzt scannst. Was vorher drin war und nicht " +
-                        "mehr gescannt wird, wandert nach Bulk „Aus Decks“.",
+                    "Inventur: Im Deck bleibt nur, was du jetzt scannst. Was vorher drin war und nicht mehr " +
+                        "gescannt wird, liegt danach ohne Lagerort. Die Deckliste wird angepasst.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -156,11 +164,6 @@ private fun ScanSessionScreen(controller: ScanController, session: ScanSession, 
     var zoom by remember { mutableFloatStateOf(0f) }
     var diagnostics by remember { mutableStateOf(false) }
     var confirmFinish by remember { mutableStateOf(false) }
-
-    val recentFlow = remember(session.recent) { controller.recentEntries(session.recent) }
-    val recentEntries by recentFlow.collectAsState(emptyList())
-    val byId = recentEntries.associateBy { it.id }
-    val rows = session.recent.mapNotNull { byId[it] }
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -213,15 +216,14 @@ private fun ScanSessionScreen(controller: ScanController, session: ScanSession, 
             if (diagnostics) Diagnostics(controller)
 
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
-                items(rows, key = { it.id }) { entry ->
+                items(session.cards, key = { it.key }) { scanned ->
                     RecentRow(
-                        entry = entry,
-                        count = session.scanned[entry.id] ?: 0,
-                        onPlus = { controller.increment(entry.id) },
-                        onMinus = { controller.decrement(entry.id) },
-                        onFoil = { controller.toggleFoil(entry) },
-                        onProxy = { controller.toggleProxy(entry) },
-                        onDiscard = { controller.discard(entry.id) },
+                        scanned = scanned,
+                        onPlus = { controller.increment(scanned.key) },
+                        onMinus = { controller.decrement(scanned.key) },
+                        onFoil = { controller.toggleFoil(scanned.key) },
+                        onProxy = { controller.toggleProxy(scanned.key) },
+                        onDiscard = { controller.discard(scanned.key) },
                     )
                     HorizontalDivider()
                 }
@@ -234,7 +236,10 @@ private fun ScanSessionScreen(controller: ScanController, session: ScanSession, 
             onDismissRequest = { confirmFinish = false },
             title = { Text("Deck ersetzen?") },
             text = {
-                Text("Im Deck bleiben nur die ${session.total} gescannten Karten. Alles andere aus dem Deck wandert nach Bulk „Aus Decks“.")
+                Text(
+                    "Im Deck bleiben nur die ${session.total} gescannten Karten. Alles andere aus dem Deck liegt danach " +
+                        "ohne Lagerort, und die Deckliste wird angepasst.",
+                )
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -252,7 +257,7 @@ private fun ScanSessionScreen(controller: ScanController, session: ScanSession, 
 private fun StatusBar(
     phase: ScanPhase,
     session: ScanSession,
-    onPlusOne: (entryId: Long) -> Unit,
+    onPlusOne: (key: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val (text, color) = when (phase) {
@@ -264,7 +269,7 @@ private fun StatusBar(
         is ScanPhase.Problem -> phase.message to Color(0xCCB71C1C)
     }
     // Nach einem Verwerfen oder Foil-Umschalten gehört der Eintrag nicht mehr zur Sitzung.
-    val counted = (phase as? ScanPhase.Counted)?.entryId?.takeIf { it in session.scanned }
+    val counted = (phase as? ScanPhase.Counted)?.key?.takeIf { session.count(it) > 0 }
 
     Column(modifier.fillMaxWidth().background(color)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -272,7 +277,7 @@ private fun StatusBar(
                 Text(text, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (counted != null) {
                     Text(
-                        "${session.scanned[counted]} in dieser Sitzung · gleiche Karte nachgeschoben? +1",
+                        "${session.count(counted)} in dieser Sitzung · gleiche Karte nachgeschoben? +1",
                         color = Color.White, fontSize = 12.sp,
                     )
                 }
@@ -305,14 +310,14 @@ private fun Diagnostics(controller: ScanController) {
 
 @Composable
 private fun RecentRow(
-    entry: CollectionEntry,
-    count: Int,
+    scanned: ScannedCard,
     onPlus: () -> Unit,
     onMinus: () -> Unit,
     onFoil: () -> Unit,
     onProxy: () -> Unit,
     onDiscard: () -> Unit,
 ) {
+    val entry = scanned.card
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         CardThumb(entry.imageUrl, entry.name, width = 40.dp)
         SpacerW(8.dp)
@@ -323,13 +328,13 @@ private fun RecentRow(
                 style = MaterialTheme.typography.bodySmall, color = Color.Gray,
             )
             Row {
-                FilterChip(selected = entry.foil, onClick = onFoil, label = { Text("Foil", fontSize = 12.sp) })
+                FilterChip(selected = scanned.foil, onClick = onFoil, label = { Text("Foil", fontSize = 12.sp) })
                 SpacerW(6.dp)
-                FilterChip(selected = entry.proxy, onClick = onProxy, label = { Text("Proxy", fontSize = 12.sp) })
+                FilterChip(selected = scanned.proxy, onClick = onProxy, label = { Text("Proxy", fontSize = 12.sp) })
             }
         }
         TextButton(onClick = onMinus) { Text("−") }
-        Text("$count")
+        Text("${scanned.count}")
         TextButton(onClick = onPlus) { Text("+") }
         TextButton(onClick = onDiscard) { Text("✕") }
     }

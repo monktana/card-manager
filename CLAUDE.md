@@ -66,6 +66,8 @@ Dieses Repo wird zum Monorepo mit `app/` und `server/` namens *card-manager*. Bi
 
 ## Bauen
 
+**Seit Phase 4** heißt die App *Card Manager* und hat die Paket-ID `app.cardmanager`. Bis zur Umstellung läuft sie neben der alten Scanner-App (`app.cardscanner`), die führend bleibt. Room ist nur noch eine Kopie des Servers. Beim ersten Start fragt die App nach Serveradresse und Token (`APP_TOKEN`). Die Abschnitte unten beschreiben die alte App.
+
 Android Studio installiert der Nutzer selbst. Gebaut wird per Gradle auf der Kommandozeile, installiert per `adb install` über Wireless-Debugging aufs Pixel 9.
 
 Datenbankänderungen brauchen eine Migration (`AppDatabase`) und einen Test in `MigrationTest`. Vor dem Installieren einer Version mit neuer Datenbankversion die App-Daten vom Pixel sichern (`adb exec-out "run-as app.cardscanner tar -cf - databases files"`).

@@ -14,22 +14,21 @@ import app.cardscanner.ScryfallClient
 import app.cardscanner.SetCatalog
 import app.cardscanner.SetCatalogLoader
 import app.cardscanner.SpikeLog
-import app.cardscanner.data.CollectionEntry
 import app.cardscanner.data.CollectionRepository
+import app.cardscanner.data.CollectionRepository.Target
 import app.cardscanner.ui.LocationChoice
-import app.cardscanner.ui.resolve
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.Executors
 
 /** Was der Scanner gerade tut; wird immer angezeigt, damit nie unklar ist, ob die App hängt. */
@@ -38,8 +37,8 @@ sealed interface ScanPhase {
     /** Karte liegt da, Set und Nummer noch nicht sicher gelesen; [progress] bis „nicht erkannt“. */
     data class Reading(val progress: Float) : ScanPhase
     data class Checking(val key: CollectorKey) : ScanPhase
-    /** [entryId]: Eintrag, in den gezählt wurde; für „+1“ bei gleichen Karten hintereinander. */
-    data class Counted(val name: String, val entryId: Long? = null) : ScanPhase
+    /** [key]: Karte der Sitzung, in die gezählt wurde; für „+1“ bei gleichen Karten hintereinander. */
+    data class Counted(val name: String, val key: String? = null) : ScanPhase
     data object NotRecognized : ScanPhase
     data class Problem(val message: String) : ScanPhase
 }
@@ -54,7 +53,8 @@ data class ScanUiState(
 )
 
 /**
- * Dauerscan: Live-OCR → Parser → [ScanTracker] → Scryfall → Sammlung.
+ * Dauerscan: Live-OCR → Parser → [ScanTracker] → Scryfall → Sitzung. Erst beim Beenden geht die Sitzung
+ * als Ganzes an den Server, über die Warteschlange des [repository].
  *
  * Alle Änderungen an Sitzung und Sammlung laufen über [scope] (Main-Thread).
  */
@@ -85,7 +85,6 @@ class ScanController(
 
     init {
         _state.update { it.copy(session = sessions.load()) }
-        scope.launch { repository.ensureProxyLocation() }
         val loader = SetCatalogLoader(File(context.filesDir, "sets.txt"), scryfall)
         scope.launch {
             setCatalog = withContext(Dispatchers.IO) { loader.load() }
@@ -97,68 +96,45 @@ class ScanController(
 
     /** Im Lagerort „Proxies“ ist der Proxy-Modus immer an. */
     fun start(location: LocationChoice, foil: Boolean, proxy: Boolean, replaceDeck: Boolean) {
-        scope.launch {
-            val locationId = repository.resolve(location)
-            val before = if (replaceDeck && locationId != null) repository.quantitiesIn(locationId) else emptyMap()
-            analysisExecutor.execute { tracker.reset() }
-            setSession(
-                ScanSession(
-                    locationId, location.label, foil, proxy = proxy || location.isProxies,
-                    replaceDeck = replaceDeck, before = before,
-                ),
-            )
-            _state.update { it.copy(message = null, phase = ScanPhase.Waiting) }
+        val target = when (location) {
+            LocationChoice.None -> null
+            is LocationChoice.Existing -> Target(location.location.kind, location.location.name)
+            is LocationChoice.New -> Target(location.kind, location.name.trim())
         }
+        analysisExecutor.execute { tracker.reset() }
+        setSession(ScanSession(target, location.label, foil, proxy = proxy || location.isProxies, replaceDeck = replaceDeck))
+        _state.update { it.copy(message = null, phase = ScanPhase.Waiting) }
     }
 
     fun setFoil(foil: Boolean) = updateSession { it.copy(foil = foil) }
 
     fun setProxy(proxy: Boolean) = updateSession { it.copy(proxy = proxy) }
 
+    /**
+     * Beendet die Sitzung: Sie kommt in die Warteschlange und wird gesendet, sobald Netz da ist.
+     * Erst die Warteschlange, dann die Sitzung löschen, damit bei einem Absturz dazwischen nichts verloren geht.
+     */
     fun finish() {
+        val s = _state.value.session ?: return
         scope.launch {
-            val s = _state.value.session ?: return@launch
-            if (s.replaceDeck && s.locationId != null) {
-                repository.finishDeckReplace(s.locationId, s.before, s.scanned)
+            if (s.cards.isNotEmpty() || s.replaceDeck) {
+                runCatching { repository.submitScan(s.toUpload(UUID.randomUUID().toString())) }
             }
             setSession(null)
             _state.update { ScanUiState() }
         }
     }
 
-    fun recentEntries(ids: List<Long>): Flow<List<CollectionEntry>> = repository.observeEntries(ids)
+    fun increment(key: String) = updateSession { it.change(key, 1) }
 
-    fun increment(entryId: Long) = scope.launch {
-        repository.addToEntry(entryId, 1)
-        updateSession { it.withScan(entryId, 1) }
-    }
+    fun decrement(key: String) = updateSession { it.change(key, -1) }
 
-    fun decrement(entryId: Long) = scope.launch {
-        repository.removeCopies(entryId, 1)
-        updateSession { it.withScan(entryId, -1) }
-    }
+    /** Verwirft alle in dieser Sitzung gescannten Exemplare der Karte. */
+    fun discard(key: String) = updateSession { it.discard(key) }
 
-    /** Verwirft alle in dieser Sitzung gescannten Exemplare des Eintrags. */
-    fun discard(entryId: Long) = scope.launch {
-        val count = _state.value.session?.scanned?.get(entryId) ?: return@launch
-        repository.removeCopies(entryId, count)
-        updateSession { it.withScan(entryId, -count) }
-    }
+    fun toggleProxy(key: String) = updateSession { it.toggleProxy(key) }
 
-    /** Schaltet Proxy nur für die in dieser Sitzung gescannten Exemplare um. */
-    fun toggleProxy(entry: CollectionEntry) = scope.launch {
-        val count = _state.value.session?.scanned?.get(entry.id) ?: return@launch
-        val target = repository.moveCopies(entry.id, count, entry.foil, entry.locationId, proxy = !entry.proxy)
-            ?: return@launch
-        updateSession { it.moved(entry.id, target) }
-    }
-
-    /** Schaltet Foil nur für die in dieser Sitzung gescannten Exemplare um. */
-    fun toggleFoil(entry: CollectionEntry) = scope.launch {
-        val count = _state.value.session?.scanned?.get(entry.id) ?: return@launch
-        val target = repository.moveCopies(entry.id, count, !entry.foil, entry.locationId) ?: return@launch
-        updateSession { it.moved(entry.id, target) }
-    }
+    fun toggleFoil(key: String) = updateSession { it.toggleFoil(key) }
 
     fun requestCapture() {
         captureRequested = true
@@ -228,11 +204,14 @@ class ScanController(
 
             val session = _state.value.session ?: return@launch
             val outcome = when (result) {
+                is LookupResult.Found if result.card.oracleId == null -> {
+                    feedback.miss()
+                    ScanPhase.Problem("${result.card.name} lässt sich nicht buchen – beiseitelegen")
+                }
                 is LookupResult.Found -> {
-                    val entryId = repository.addCopies(result.card, session.foil, session.locationId, proxy = session.proxy)
-                    updateSession { it.withScan(entryId, 1) }
+                    updateSession { it.add(result.card, session.foil, session.proxy) }
                     feedback.hit()
-                    ScanPhase.Counted(result.card.printedName ?: result.card.name, entryId)
+                    ScanPhase.Counted(result.card.printedName ?: result.card.name, ScannedCard.keyOf(result.card.id, session.foil, session.proxy))
                 }
                 LookupResult.NotFound -> {
                     feedback.miss()

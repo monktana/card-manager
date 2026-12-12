@@ -33,8 +33,17 @@ sealed interface LocationChoice {
     }
 }
 
+/** ID des Lagerorts; ein neuer wird dafür auf dem Server angelegt. */
 suspend fun CollectionRepository.resolve(choice: LocationChoice): Long? = when (choice) {
     LocationChoice.None -> null
     is LocationChoice.Existing -> choice.location.id
-    is LocationChoice.New -> location(choice.kind, choice.name).id
+    is LocationChoice.New -> location(choice.kind, choice.name)
 }
+
+/** Ziel für eine Buchung, ohne den Lagerort vorher anzulegen. */
+val LocationChoice.target: CollectionRepository.Target?
+    get() = when (this) {
+        LocationChoice.None -> null
+        is LocationChoice.Existing -> CollectionRepository.Target(location.kind, location.name)
+        is LocationChoice.New -> CollectionRepository.Target(kind, name.trim())
+    }

@@ -24,6 +24,7 @@ uv run uvicorn card_manager.app:from_env --factory
 | `LOGIN_PASSWORD` | Passwort, mit dem die Verbindung in Claude bestätigt wird, mindestens 16 Zeichen |
 | `DB_PATH` | Pfad der SQLite-Datei, im Container `/data/card-manager.db` |
 | `BACKUP_DIR` | Ordner für Sicherungen, sonst `backups` neben der Datenbank |
+| `APP_TOKEN` | Token, mit dem sich die App anmeldet, mindestens 32 Zeichen. Ohne ihn ist `/api` abgeschaltet. |
 
 ## Deployment mit Coolify
 
@@ -36,9 +37,13 @@ uv run uvicorn card_manager.app:from_env --factory
    ```
 3. **Anwendung anlegen:** Build Pack *Dockerfile*, Base Directory `/server`, Dockerfile Location `/Dockerfile`, Port `8000`.
 4. **Domain:** die Adresse mit `https://` eintragen.
-5. **Umgebungsvariablen:** `PUBLIC_URL`, `LOGIN_PASSWORD` und `BACKUP_DIR=/backups`. Im Passwort nur Buchstaben und Ziffern, weil Coolify ein `$` als Variable deutet.
+5. **Umgebungsvariablen:** `PUBLIC_URL`, `LOGIN_PASSWORD`, `APP_TOKEN` und `BACKUP_DIR=/backups`. Im Passwort nur Buchstaben und Ziffern, weil Coolify ein `$` als Variable deutet.
 6. **Speicher:** zwei *Directory Mounts*, `/mnt/app-data/card-manager` auf `/data` und `/var/backups/card-manager` auf `/backups`. Die Sicherungen liegen auf der Serverplatte, weil Hetzner-Backups angehängte Volumes nicht enthalten.
 7. **Deployen** und `https://<domain>/health` öffnen. Dort muss `{"status":"ok"}` stehen.
+
+## API für die App
+
+Alle Pfade unter `/api`, mit `Authorization: Bearer <APP_TOKEN>`. `GET /api/stand` liefert Lagerorte, Einträge und die offene Umsteck-Liste. Änderungen sind `POST` mit JSON und dem Kopf `Idempotency-Key`. Sie antworten mit `ergebnis` und dem neuen `stand`, und dieselbe ID wird nur einmal gebucht: `scan`, `eintrag/aendern`, `verschieben`, `loeschen`, `lagerort/anlegen`, `lagerort/aendern`, `lagerort/loeschen`, `umstecken/abhaken`. Was die App in ein gebautes Deck bucht oder herausnimmt, ändert dessen Deckliste mit. Die Modelle stehen in `src/card_manager/api.py`.
 
 ## Sammlung importieren
 

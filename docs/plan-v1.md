@@ -53,7 +53,7 @@ Testgetrieben, weil hier Fehler die Sammlung verfälschen. Geübt wird auf der K
 - Ein geplanter Tausch wird möglich, aber nicht von selbst ausgeführt
 - Derselbe Aufruf kommt zweimal an
 
-## Phase 4: App als Client
+## Phase 4: App als Client (gebaut 12.12.2026, Test auf dem Pixel offen)
 
 **4a Server-API**
 - `/api` mit festem Token (`APP_TOKEN`) für Sammlung, Lagerorte, Scan-Sitzungen und Umsteck-Liste. Jede Antwort auf eine Änderung enthält den neuen Stand, die App ersetzt damit ihre Kopie.

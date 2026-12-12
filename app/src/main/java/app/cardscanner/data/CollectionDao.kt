@@ -1,13 +1,12 @@
 package app.cardscanner.data
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
-import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
+/** Lesen aus der lokalen Kopie. Geschrieben wird nur als Ganzes, mit dem Stand vom Server. */
 @Dao
 interface CollectionDao {
 
@@ -18,45 +17,11 @@ interface CollectionDao {
     @Query("SELECT * FROM locations ORDER BY kind, name COLLATE NOCASE")
     fun observeLocations(): Flow<List<StorageLocation>>
 
-    @Query("SELECT * FROM entries WHERE id = :id")
-    suspend fun entry(id: Long): CollectionEntry?
-
-    @Query("SELECT * FROM entries WHERE id IN (:ids)")
-    fun observeEntries(ids: List<Long>): Flow<List<CollectionEntry>>
-
-    @Query("SELECT * FROM entries WHERE locationId = :locationId")
-    suspend fun entriesIn(locationId: Long): List<CollectionEntry>
-
-    // "IS" statt "=", damit auch "ohne Lagerort" (NULL) passt.
-    @Query(
-        "SELECT * FROM entries WHERE scryfallId = :scryfallId AND foil = :foil AND proxy = :proxy " +
-            "AND locationId IS :locationId LIMIT 1",
-    )
-    suspend fun findSame(scryfallId: String, foil: Boolean, proxy: Boolean, locationId: Long?): CollectionEntry?
+    @Query("SELECT * FROM moves ORDER BY deck COLLATE NOCASE, id")
+    fun observeMoves(): Flow<List<OpenMove>>
 
     @Query("SELECT * FROM entries")
     suspend fun allEntries(): List<CollectionEntry>
-
-    @Query("DELETE FROM entries")
-    suspend fun deleteAllEntries()
-
-    @Query("DELETE FROM entries WHERE id IN (:ids)")
-    suspend fun deleteEntries(ids: List<Long>)
-
-    @Insert
-    suspend fun insert(entry: CollectionEntry): Long
-
-    @Update
-    suspend fun update(entry: CollectionEntry)
-
-    @Delete
-    suspend fun delete(entry: CollectionEntry)
-
-    @Query("SELECT * FROM locations WHERE kind = :kind AND name = :name")
-    suspend fun findLocation(kind: LocationKind, name: String): StorageLocation?
-
-    @Insert
-    suspend fun insertLocation(location: StorageLocation): Long
 
     @Query(
         """
@@ -68,12 +33,21 @@ interface CollectionDao {
     )
     fun observeLocationStats(): Flow<List<LocationStats>>
 
-    @Query("SELECT * FROM locations WHERE id = :id")
-    suspend fun locationById(id: Long): StorageLocation?
+    @Query("DELETE FROM entries")
+    suspend fun deleteAllEntries()
 
-    @Update
-    suspend fun updateLocation(location: StorageLocation)
+    @Query("DELETE FROM locations")
+    suspend fun deleteAllLocations()
 
-    @Delete
-    suspend fun deleteLocation(location: StorageLocation)
+    @Query("DELETE FROM moves")
+    suspend fun deleteAllMoves()
+
+    @Insert
+    suspend fun insertLocations(locations: List<StorageLocation>)
+
+    @Insert
+    suspend fun insertEntries(entries: List<CollectionEntry>)
+
+    @Insert
+    suspend fun insertMoves(moves: List<OpenMove>)
 }

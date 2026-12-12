@@ -40,10 +40,10 @@ class MigrationTest {
 
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
             .build()
         try {
-            val entry = CollectionRepository(db).entries.first().single()
+            val entry = db.collectionDao().observeEntries().first().single()
             assertEquals("Sonnenring", entry.entry.printedName)
             assertEquals(2, entry.entry.quantity)
             assertEquals("vivi-ornitier", entry.location?.name)
@@ -51,5 +51,12 @@ class MigrationTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun version2Nach3LegtDieUmsteckListeAn() {
+        helper.createDatabase(dbName, 2).close()
+        // Prüft das Schema gegen 3.json.
+        helper.runMigrationsAndValidate(dbName, 3, true, AppDatabase.MIGRATION_2_3).close()
     }
 }

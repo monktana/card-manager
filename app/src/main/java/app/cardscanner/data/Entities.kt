@@ -77,3 +77,17 @@ data class EntryWithLocation(
     @Relation(parentColumn = "locationId", entityColumn = "id")
     val location: StorageLocation?,
 )
+
+/** Was nach einem Tausch durch Claude noch von Hand umzustecken ist. Kommt nur vom Server. */
+@Entity(tableName = "moves")
+data class OpenMove(
+    @PrimaryKey val id: Long,
+    val deck: String,
+    val card: String,
+    val quantity: Int,
+    val printing: String,
+    val source: String,
+    val target: String,
+    val foil: Boolean,
+    val proxy: Boolean,
+)

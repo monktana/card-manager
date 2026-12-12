@@ -57,9 +57,14 @@ class SearchViewModel(
 
     fun add(card: ScryfallCard, count: Int, foil: Boolean, proxy: Boolean, location: LocationChoice) {
         viewModelScope.launch {
-            repository.addCopies(card, foil, repository.resolve(location), count, proxy)
             val name = card.printedName ?: card.name
-            state.value = state.value.copy(message = "$count × $name hinzugefügt (${location.label})")
+            val message = try {
+                repository.addCopies(card, foil, location.target, count, proxy)
+                "$count × $name hinzugefügt (${location.label})"
+            } catch (e: IOException) {
+                "Nicht hinzugefügt: ${e.message}"
+            }
+            state.value = state.value.copy(message = message)
         }
     }
 
