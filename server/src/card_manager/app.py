@@ -14,7 +14,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
-from card_manager import backup, jobs, login_page, tools
+from card_manager import api, backup, jobs, login_page, tools
 from card_manager.auth import LoginExpired, LoginLocked, SingleUserProvider, WrongPassword
 from card_manager.config import Settings, backup_dir_from
 from card_manager.db import Database
@@ -70,6 +70,9 @@ def create_app(
         with db.transaction() as con:
             con.execute("SELECT 1")
         return JSONResponse({"status": "ok"})
+
+    for path, method, handle in api.routes(db, settings.app_token):
+        server.custom_route(path, methods=[method])(handle)
 
     expired = "Diese Anmeldung ist abgelaufen. Starte die Verbindung in Claude noch einmal."
 

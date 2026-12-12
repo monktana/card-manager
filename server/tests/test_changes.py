@@ -538,7 +538,7 @@ def test_migration_behaelt_die_daten(tmp_path, monkeypatch):
     monkeypatch.undo()
     new = Database(tmp_path / "alt.db")
     with new.transaction() as con:
-        assert con.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert con.execute("PRAGMA user_version").fetchone()[0] == len(db_module.MIGRATIONS)
         assert con.execute("SELECT name FROM decklists").fetchone()[0] == "zwerge"
         assert con.execute("SELECT COUNT(*) FROM swaps").fetchone()[0] == 0
         with pytest.raises(sqlite3.IntegrityError):

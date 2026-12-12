@@ -55,10 +55,17 @@ Testgetrieben, weil hier Fehler die Sammlung verfälschen. Geübt wird auf der K
 
 ## Phase 4: App als Client
 
-- API mit Token für Sammlung, Lagerorte, Scan-Sitzungen und Umsteck-Liste
+**4a Server-API**
+- `/api` mit festem Token (`APP_TOKEN`) für Sammlung, Lagerorte, Scan-Sitzungen und Umsteck-Liste. Jede Antwort auf eine Änderung enthält den neuen Stand, die App ersetzt damit ihre Kopie.
+- Jede Änderung trägt eine eigene ID (`Idempotency-Key`). Kommt sie zweimal an, gilt die erste Antwort.
+- **Deckliste folgt dem Lagerort:** Was die App in ein gebautes Deck bucht oder herausnimmt (Scan, Verschieben, Bearbeiten, Löschen), ändert die Deckliste mit, protokolliert mit „App“. Ein neuer Deck-Lagerort bekommt gleich eine Deckliste. Kandidaten und geplante Tausche bleiben unberührt.
+- Kartendaten neuer Druckversionen schickt die App mit, bis der tägliche Scryfall-Abruf sie liefert.
+
+**4b App**
+- Die neue App heißt *Card Manager* und läuft bis zur Umstellung als zweite App neben der alten Scanner-App (eigene Paket-ID). So bleibt die alte führend.
 - Room wird zur lokalen Kopie, bearbeitet wird nur online
 - **Scan-Sitzung umbauen:** Sie sammelt Druckversionen lokal und schickt sie beim Abschließen als Ganzes, mit eigener ID. Wiederholtes Senden bucht nicht doppelt. Die Karten erscheinen dadurch erst nach dem Abschließen in der Sammlung.
-- Inventur: abgehende Karten gehen nach „ohne Lagerort“ statt nach *Aus Decks*
+- Inventur: abgehende Karten gehen nach „ohne Lagerort“ statt nach *Aus Decks*. Offene Umsteck-Einträge des Decks gelten danach als erledigt.
 - Umsteck-Liste zum Abhaken, Mehrfachauswahl zum Verschieben
 
 **Fertig, wenn** eine im Flugmodus abgeschlossene Sitzung nach dem Verbinden genau einmal auf dem Server ankommt.
@@ -68,7 +75,7 @@ Testgetrieben, weil hier Fehler die Sammlung verfälschen. Geübt wird auf der K
 1. App-Daten vom Pixel sichern und frisch exportieren, ab jetzt nicht mehr scannen
 2. Server leeren, Export importieren, Zahlen vergleichen
 3. Commander je Deck setzen
-4. Neue App-Version installieren, Server ist führend
+4. Alte Scanner-App deinstallieren, ab jetzt ist der Server führend
 5. Schreibende Werkzeuge in claude.ai auf „Bestätigung erforderlich“ stellen
 6. Den Hinweis auf die Übungsphase aus den Anweisungen des Servers (`tools.py`) entfernen, neue Projektanweisungen einsetzen, alte Projektdateien und Managementchat entfernen
 7. `scripts/scryfall` archivieren, Hetzner-Backups einschalten

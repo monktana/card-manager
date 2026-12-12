@@ -74,6 +74,14 @@ MIGRATIONS = [
     );
     CREATE TABLE requests (key TEXT PRIMARY KEY, at TEXT NOT NULL);
     """,
+    """
+    CREATE TABLE api_requests (key TEXT PRIMARY KEY, result TEXT NOT NULL, at TEXT NOT NULL);
+    CREATE TABLE printing_cache (
+        scryfall_id TEXT PRIMARY KEY, oracle_id TEXT NOT NULL, name TEXT NOT NULL, printed_name TEXT,
+        set_code TEXT NOT NULL, set_name TEXT NOT NULL, collector_number TEXT NOT NULL, lang TEXT NOT NULL,
+        image_url TEXT
+    );
+    """,
 ]
 
 

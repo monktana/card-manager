@@ -13,6 +13,7 @@ CLAUDE_REDIRECTS = (
     "https://claude.com/api/mcp/auth_callback",
 )
 MIN_PASSWORD_LENGTH = 16
+MIN_TOKEN_LENGTH = 32
 
 
 class ConfigError(Exception):
@@ -33,6 +34,7 @@ class Settings:
     login_password: str = field(repr=False)
     db_path: Path
     redirect_uris: tuple[str, ...] = CLAUDE_REDIRECTS
+    app_token: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         url = urlparse(self.public_url)
@@ -43,6 +45,8 @@ class Settings:
             raise ConfigError("PUBLIC_URL darf nur aus Schema und Domain bestehen, ohne Pfad.")
         if len(self.login_password) < MIN_PASSWORD_LENGTH:
             raise ConfigError(f"LOGIN_PASSWORD braucht mindestens {MIN_PASSWORD_LENGTH} Zeichen.")
+        if self.app_token is not None and len(self.app_token) < MIN_TOKEN_LENGTH:
+            raise ConfigError(f"APP_TOKEN braucht mindestens {MIN_TOKEN_LENGTH} Zeichen.")
 
     @property
     def host(self) -> str:
@@ -61,4 +65,5 @@ class Settings:
             public_url=env["PUBLIC_URL"].rstrip("/"),
             login_password=env["LOGIN_PASSWORD"],
             db_path=db_path_from(env),
+            app_token=env.get("APP_TOKEN") or None,
         )

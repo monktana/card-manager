@@ -80,7 +80,11 @@ def copies(con: sqlite3.Connection, oracle_ids: list[str] | None = None) -> list
                    COALESCE(p.eur, en.eur) AS eur, COALESCE(p.eur_foil, en.eur_foil) AS eur_foil, c.data
             FROM entries e
             LEFT JOIN locations l ON l.id = e.location_id
-            LEFT JOIN cards.printings p ON p.scryfall_id = e.scryfall_id
+            LEFT JOIN (SELECT scryfall_id, set_code, collector_number, lang, '' AS rarity, NULL AS eur, NULL AS eur_foil
+                       FROM main.printing_cache
+                       WHERE scryfall_id NOT IN (SELECT scryfall_id FROM cards.printings)
+                       UNION ALL SELECT scryfall_id, set_code, collector_number, lang, rarity, eur, eur_foil
+                       FROM cards.printings) p ON p.scryfall_id = e.scryfall_id
             LEFT JOIN cards.printings en
                    ON en.set_code = p.set_code AND en.collector_number = p.collector_number AND en.lang = 'en'
             LEFT JOIN cards.cards c ON c.oracle_id = e.oracle_id

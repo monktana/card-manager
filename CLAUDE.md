@@ -42,11 +42,12 @@ Dieses Repo wird zum Monorepo mit `app/` und `server/` namens *card-manager*. Bi
 - **Geplanter Tausch:** Ist die neue Karte nicht frei, bleibt die alte im Deck. Er wird nie automatisch ausgeführt.
 - **Freigabe:** Claude schreibt erst nach Zustimmung des Nutzers im Chat. Zusätzlich stehen die schreibenden Werkzeuge in claude.ai auf „Bestätigung erforderlich“. Claude ändert Lagerorte nur über einen Tausch.
 - **Inventur** (Deck mit „Ersetzen“ neu scannen): Der Scan gewinnt, die Deckliste wird angepasst und die Änderung protokolliert. Kandidaten und geplante Tausche bleiben.
+- **Deckliste folgt dem Lagerort (12.12.2026):** Auch Ergänzen, Verschieben und Bearbeiten in der App ändern die Deckliste eines gebauten Decks mit. Deckliste und Lagerort stimmen so immer überein.
 - **Wantlists** werden abgeleitet, nicht gespeichert.
 - **Backup:** nächtliche Sicherung auf die Serverplatte (14 Tage) plus Hetzner-Server-Backups. Nicht auf ein angehängtes Volume, denn das ist in den Hetzner-Backups nicht enthalten.
 - **Unter Vorbehalt:** Tausch-Logik, Varianten und Änderungsprotokoll werden in der Praxis getestet und angepasst.
 
-**v1:** Server, Import, MCP-Werkzeuge (lesen und schreiben), App als Client, Umsteck-Liste, Mehrfach-Verschieben, neue Projektanweisungen. Der Managementchat entfällt. Decklisten ändert nur Claude.
+**v1:** Server, Import, MCP-Werkzeuge (lesen und schreiben), App als Client, Umsteck-Liste, Mehrfach-Verschieben, neue Projektanweisungen. Der Managementchat entfällt. Decklisten ändert Claude, die App nur über den Lagerort (siehe oben).
 
 **v2 (Übersicht in der App):**
 - **Sammlung:** nach Karte gruppiert, umschaltbar auf Einträge. Filter (mit UND kombiniert): Name EN/DE, Oracle-Text, Farbe und Farbidentität (genau/enthält/höchstens), Typ und Untertyp, Manawert, Seltenheit, Set, Lagerort, frei verfügbar, Foil, Proxy, Sprache, Preis. Sortierung: Name, Manawert, Preis, zuletzt hinzugefügt, Set.
