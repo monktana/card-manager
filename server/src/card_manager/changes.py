@@ -444,8 +444,34 @@ def copy_decklist(db: Database, deck_name: str, new_name: str, reason: str) -> d
                FROM decklist_lines WHERE decklist_id = ?""",
             (deck["id"], source["id"]),
         )
+        con.execute(
+            "UPDATE decklists SET notes = (SELECT notes FROM decklists WHERE id = ?) WHERE id = ?",
+            (source["id"], deck["id"]),
+        )
         _log(con, deck, f"Kopie von {source['name']}. {reason}")
         return {"deck": deck["name"], "kopie_von": source["name"], **_after(con, deck)}
+
+
+MAX_NOTES = 30_000
+
+
+def set_notes(db: Database, deck_name: str, text: str, reason: str) -> dict:
+    """Ersetzt die Notizen. Der alte Stand bleibt in note_versions, falls etwas verloren geht."""
+    text = text.strip()
+    if len(text) > MAX_NOTES:
+        raise ChangeRejected(f"Die Notizen sind {len(text)} Zeichen lang, erlaubt sind {MAX_NOTES}.")
+    with db.transaction() as con:
+        deck = _deck(con, deck_name)
+        old = con.execute("SELECT notes FROM decklists WHERE id = ?", (deck["id"],)).fetchone()[0]
+        if old == text:
+            return {"deck": deck["name"], "zeichen": len(text), "geaendert": False}
+        if old:
+            con.execute(
+                "INSERT INTO note_versions (decklist_id, at, text) VALUES (?, ?, ?)", (deck["id"], _now(), old)
+            )
+        con.execute("UPDATE decklists SET notes = ? WHERE id = ?", (text, deck["id"]))
+        _log(con, deck, f"Notizen geändert. {reason}")
+        return {"deck": deck["name"], "zeichen": len(text), "geaendert": True}
 
 
 def delete_idea(db: Database, deck_name: str) -> dict:

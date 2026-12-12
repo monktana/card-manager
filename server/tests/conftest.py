@@ -65,7 +65,7 @@ def db(tmp_path):
             ("boros-en-2", "boros", "Boros Charm", 1, 0, None, 1, "2026-01-01"),
             ("counter-en-3", "counter", "Counterspell", 0, 0, 3, 1, "2026-01-01"),
         ])
-        con.executemany("INSERT INTO decklists VALUES (?, ?, ?, 'heute')", [
+        con.executemany("INSERT INTO decklists (id, name, location_id, created_at) VALUES (?, ?, ?, 'heute')", [
             (1, "zwerge", 1), (2, "idee", None), (3, "blau", 3),
         ])
         line = "INSERT INTO decklist_lines (decklist_id, oracle_id, name, section, category, quantity) VALUES (?,?,?,?,?,?)"

@@ -375,7 +375,7 @@ def ownership_of(db: Database, oracle_ids: list[str]) -> dict[str, dict]:
 
 def _decklist(con: sqlite3.Connection, name: str) -> sqlite3.Row:
     rows = con.execute(
-        """SELECT d.id, d.name, d.location_id, l.kind, l.name AS location_name FROM decklists d
+        """SELECT d.id, d.name, d.location_id, d.notes, l.kind, l.name AS location_name FROM decklists d
            LEFT JOIN locations l ON l.id = d.location_id ORDER BY d.name"""
     ).fetchall()
     exact = [row for row in rows if fold(row["name"]) == fold(name)]
@@ -546,6 +546,7 @@ def read_decklist(db: Database, name: str, with_text: bool = False) -> dict:
         "lagerort": location_label(deck["kind"], deck["location_name"]) if deck["location_id"] is not None else None,
         "karten": count,
         "hinweise": notes,
+        "notizen": deck["notes"],
         **sections,
         "fehlende_karten": missing,
         "ueberzaehlig_im_lagerort": extra,

@@ -24,6 +24,8 @@ Begriffe:
 - Frei ist, was in keinem Deck steckt. Karten in anderen Decks stehen nicht zur Verfügung.
 - Deckliste: was zu einem Deck gehört, mit den Bereichen Commander, Deck und Kandidaten (in Frage kommende Karten, nicht
   im Deck). Ist sie mit einem Lagerort verknüpft, ist das Deck gebaut, sonst ist sie eine Deckidee.
+- Notizen: freier Text je Deckliste mit Spielplan, Erfahrungen aus Partien und Entscheidungen. Sie stehen in
+  deckliste_lesen. Lies sie, bevor du ein Deck beurteilst.
 - Fehlende Karte: umzustecken (frei vorhanden) oder zu beschaffen.
 - Tausch: ändert bei einem gebauten Deck Deckliste und Lagerort gemeinsam, auch einseitig (nur rein oder nur raus).
 - Geplanter Tausch: freigegeben, aber die neue Karte ist noch nicht frei. Die alte bleibt so lange im Deck.
@@ -40,6 +42,8 @@ Regeln für Änderungen:
 5. Lies vor jedem Urteil über Stärken und Schwächen eines Decks die Regeltexte (mit_text). Schließ nie aus Typen oder
    Kategorien darauf, was eine Karte kann.
 6. Nenne Hinweise, die ein Werkzeug zu einem Deck oder Tausch liefert, z. B. doppelte oder nicht erlaubte Karten.
+7. Ergibt sich im Chat etwas Dauerhaftes (Entscheidung, Spielbericht, Erkenntnis), schlag eine Ergänzung der Notizen
+   vor. Schreib sie erst nach Freigabe, als vollständigen Text, und lass Bestehendes stehen, was nicht überholt ist.
 
 Der Nutzer scannt und sortiert Karten in der App Card Manager, sie zeigt auch die Umsteck-Liste. Was er dort in ein
 gebautes Deck bucht oder herausnimmt, ändert die Deckliste mit (Autor „App“). Decklisten, Commander, Kandidaten,
@@ -330,6 +334,19 @@ def register(server: MCPServer, db: Database) -> None:
     ) -> dict:
         """Legt eine neue Deckidee an, ohne zu prüfen, ob die Karten vorhanden sind. Nur nach Freigabe."""
         return changes.create_idea(db, names, name, [k.line(k.bereich) for k in karten], grund)
+
+    @writing("Notizen schreiben")
+    def notizen_schreiben(
+        deck: Deck,
+        notizen: Annotated[str, Field(max_length=30_000, description="Vollständiger neuer Text in Markdown")],
+        grund: Reason,
+    ) -> dict:
+        """Ersetzt die Notizen eines Decks (Spielplan, Erfahrungen, Entscheidungen) komplett.
+
+        Vorher mit deckliste_lesen den aktuellen Stand lesen und nur ändern, was sich ändert. Keine Kartenlisten:
+        Was im Deck ist, steht in der Deckliste. Nur nach Freigabe.
+        """
+        return changes.set_notes(db, deck, notizen, grund)
 
     @writing("Deckidee löschen", destructive=True)
     def deckidee_loeschen(deck: Deck) -> dict:

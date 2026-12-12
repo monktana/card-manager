@@ -82,6 +82,13 @@ MIGRATIONS = [
         image_url TEXT
     );
     """,
+    """
+    ALTER TABLE decklists ADD COLUMN notes TEXT NOT NULL DEFAULT '';
+    CREATE TABLE note_versions (
+        id INTEGER PRIMARY KEY, decklist_id INTEGER NOT NULL REFERENCES decklists (id) ON DELETE CASCADE,
+        at TEXT NOT NULL, text TEXT NOT NULL
+    );
+    """,
 ]
 
 

@@ -273,7 +273,7 @@ READING = {
 WRITING = {
     "tauschen", "geplanten_tausch_abschliessen", "umstecken_abhaken", "kandidat_setzen", "kandidat_entfernen",
     "kategorie_setzen", "proxy_planen", "commander_setzen", "deckidee_anlegen", "deckliste_kopieren",
-    "deckidee_loeschen",
+    "deckidee_loeschen", "notizen_schreiben",
 }
 
 

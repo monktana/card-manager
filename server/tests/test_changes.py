@@ -498,6 +498,23 @@ def test_nur_deckideen_lassen_sich_loeschen(db, swap):
         assert con.execute("SELECT COUNT(*) FROM changelog c LEFT JOIN decklists d ON d.id = c.decklist_id WHERE d.id IS NULL").fetchone()[0] == 0
 
 
+def test_notizen_ersetzen_und_alten_stand_behalten(db):
+    assert queries.read_decklist(db, "zwerge")["notizen"] == ""
+    assert changes.set_notes(db, "zwerge", "  Plan: angreifen.  ", "Start")["geaendert"] is True
+    assert changes.set_notes(db, "zwerge", "Plan: angreifen.", "gleich")["geaendert"] is False
+    changes.set_notes(db, "zwerge", "Plan: verteidigen.", "Umbau")
+    assert queries.read_decklist(db, "zwerge")["notizen"] == "Plan: verteidigen."
+    with db.transaction() as con:
+        assert [r[0] for r in con.execute("SELECT text FROM note_versions")] == ["Plan: angreifen."]
+    assert queries.changelog(db, "zwerge", 1)[0]["was"] == "Notizen geändert. Umbau"
+    changes.copy_decklist(db, "zwerge", "Zwerge 2", "x")
+    assert queries.read_decklist(db, "Zwerge 2")["notizen"] == "Plan: verteidigen."
+    before = dump(db)
+    with pytest.raises(ChangeRejected, match="erlaubt sind"):
+        changes.set_notes(db, "zwerge", "x" * 30_001, "zu lang")
+    assert dump(db) == before
+
+
 def test_schreiben_braucht_den_genauen_namen(swap):
     with pytest.raises(ChangeRejected, match="Es gibt: blau, idee, zwerge"):
         swap("Mountain", "Sol Ring", deck="zwer")
@@ -540,6 +557,7 @@ def test_uebrige_werkzeuge(server):
     call(server, "deckliste_kopieren", deck="Neu", neuer_name="Neu 2", grund="Test")
     assert len(call(server, "decklisten_auflisten")) == 5
     assert call(server, "deckidee_loeschen", deck="Neu 2") == {"geloescht": "Neu 2"}
+    assert call(server, "notizen_schreiben", deck="Neu", notizen="Idee", grund="Test")["geaendert"] is True
     assert len(call(server, "decklisten_auflisten")) == 4
 
 
