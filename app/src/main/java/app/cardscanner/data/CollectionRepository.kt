@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.util.UUID
 
@@ -70,7 +71,8 @@ class CollectionRepository(
      */
     suspend fun flush() = sending.withLock {
         val problem = outbox.sendAll { upload ->
-            apply(server.change("/api/scan", upload.body, upload.id).getJSONObject("stand"))
+            val response = server.change("/api/scan", upload.body, upload.id)
+            apply(response.optJSONObject("stand") ?: throw ServerException("Antwort ohne Stand."))
             _status.update { it.copy(pending = outbox.all()) }
         }
         _status.update { it.copy(pending = outbox.all(), problem = problem ?: it.problem) }
@@ -162,12 +164,16 @@ class CollectionRepository(
     /** Sendet eine Änderung und übernimmt den neuen Stand. Gibt das Ergebnis zurück. */
     private suspend fun change(path: String, body: JSONObject): JSONObject {
         val response = server.change(path, body, newKey())
-        apply(response.getJSONObject("stand"))
-        return response.getJSONObject("ergebnis")
+        apply(response.optJSONObject("stand") ?: throw ServerException("Antwort ohne Stand."))
+        return response.optJSONObject("ergebnis") ?: JSONObject()
     }
 
     private suspend fun apply(stand: JSONObject) {
-        val snapshot = Snapshot.parse(stand)
+        val snapshot = try {
+            Snapshot.parse(stand)
+        } catch (e: JSONException) {
+            throw ServerException("Unerwartete Antwort vom Server: ${e.message}")
+        }
         db.withTransaction {
             dao.deleteAllEntries()
             dao.deleteAllMoves()

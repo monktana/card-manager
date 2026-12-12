@@ -3,6 +3,7 @@ package app.cardscanner.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -36,6 +37,7 @@ class ServerException(message: String, val offline: Boolean = false, val status:
 
 /** Zugriff auf die API des Servers. Antworten sind JSON mit „stand“ und bei Änderungen „ergebnis“. */
 interface ServerApi {
+    /** Der aktuelle Stand (Inhalt von „stand“). */
     suspend fun state(): JSONObject
 
     /** Eine Änderung. Kommt dieselbe [key] zweimal an, bucht der Server nur einmal. */
@@ -44,7 +46,7 @@ interface ServerApi {
 
 class HttpServerApi(private val settings: ServerSettings) : ServerApi {
 
-    override suspend fun state(): JSONObject = request("GET", "/api/stand", null, null)
+    override suspend fun state(): JSONObject = request("GET", "/api/stand", null, null).getJSONObject("stand")
 
     override suspend fun change(path: String, body: JSONObject, key: String): JSONObject {
         // Kam keine Antwort, ist offen, ob der Server gebucht hat. Mit derselben ID ist Wiederholen sicher.
@@ -88,6 +90,8 @@ class HttpServerApi(private val settings: ServerSettings) : ServerApi {
                     throw ServerException(message ?: "Der Server antwortet mit HTTP $code.", status = code)
                 }
                 JSONObject(text)
+            } catch (e: JSONException) {
+                throw ServerException("Unerwartete Antwort vom Server. Stimmt die Adresse?")
             } catch (e: ServerException) {
                 throw e
             } catch (e: IOException) {
