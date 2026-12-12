@@ -44,6 +44,7 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/`. Seit der U
 - **Inventur** (Deck mit „Ersetzen“ neu scannen): Der Scan gewinnt, die Deckliste wird angepasst und die Änderung protokolliert. Kandidaten und geplante Tausche bleiben.
 - **Deckliste folgt dem Lagerort (12.12.2026):** Auch Ergänzen, Verschieben und Bearbeiten in der App ändern die Deckliste eines gebauten Decks mit. Deckliste und Lagerort stimmen so immer überein.
 - **Wantlists** werden abgeleitet, nicht gespeichert.
+- **Notizen (12.12.2026):** Jede Deckliste hat freien Markdown-Text für Spielplan, Erfahrungen und Entscheidungen. Claude pflegt ihn mit `notizen_schreiben` (nach Freigabe, immer der ganze Text). Der vorige Stand bleibt in `note_versions`. Die App zeigt die Notizen erst ab v2.
 - **Backup:** nächtliche Sicherung auf die Serverplatte (14 Tage) plus Hetzner-Server-Backups. Nicht auf ein angehängtes Volume, denn das ist in den Hetzner-Backups nicht enthalten.
 - **Unter Vorbehalt:** Tausch-Logik, Varianten und Änderungsprotokoll werden in der Praxis getestet und angepasst.
 

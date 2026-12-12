@@ -70,9 +70,9 @@ Testgetrieben, weil hier Fehler die Sammlung verfälschen. Geübt wird auf der K
 
 **Fertig, wenn** eine im Flugmodus abgeschlossene Sitzung nach dem Verbinden genau einmal auf dem Server ankommt.
 
-## Phase 5: Umstellung (12.12.2026)
+## Phase 5: Umstellung (abgeschlossen 12.12.2026)
 
-Geändert: Kein Neu-Import. Der Server stimmte nach dem Abgleich schon mit der alten App überein (bis auf *Aus Decks*, jetzt „ohne Lagerort“) und enthielt zusätzlich echte Buchungen aus dem Praxistest von Phase 4. Die Testideen wurden mit `deckidee_loeschen` entfernt. *dain* bleibt ohne Commander, bis es mit „Ersetzen“ neu gescannt ist. Erledigt: 1, 3, 4, 6 (Server-Teil, Entwurf in `docs/projektanweisungen.md`), 7 (Archiv). Offen in claude.ai bzw. bei Hetzner: 5, 6 (Projekt), Hetzner-Backups.
+Geändert: Kein Neu-Import. Der Server stimmte nach dem Abgleich schon mit der alten App überein (bis auf *Aus Decks*, jetzt „ohne Lagerort“) und enthielt zusätzlich echte Buchungen aus dem Praxistest von Phase 4. Die Testideen wurden mit `deckidee_loeschen` entfernt. *dain* bleibt ohne Commander, bis es mit „Ersetzen“ neu gescannt ist. Alle Schritte erledigt. Dazugekommen: Notizen je Deckliste (Server 0.6.0, Werkzeug `notizen_schreiben`). Spielpläne, Erfahrungen und Entscheidungen aus der alten Wissensbasis stehen jetzt dort, im Claude-Projekt bleiben nur die Dateien, die für alle Decks gelten. Projektanweisungen: `docs/projektanweisungen.md`.
 
 1. App-Daten vom Pixel sichern und frisch exportieren, ab jetzt nicht mehr scannen
 2. Server leeren, Export importieren, Zahlen vergleichen
