@@ -78,7 +78,7 @@ Geändert: Kein Neu-Import. Der Server stimmte nach dem Abgleich schon mit der a
 2. Server leeren, Export importieren, Zahlen vergleichen
 3. Commander je Deck setzen
 4. Alte Scanner-App deinstallieren, ab jetzt ist der Server führend
-5. Schreibende Werkzeuge in claude.ai auf „Bestätigung erforderlich“ stellen
+5. Schreibende Werkzeuge in claude.ai auf „Immer fragen“ (nicht „Genehmigung erforderlich“, das überspringt der Auto-Modus) stellen
 6. Den Hinweis auf die Übungsphase aus den Anweisungen des Servers (`tools.py`) entfernen, neue Projektanweisungen einsetzen, alte Projektdateien und Managementchat entfernen
 7. `scripts/scryfall` archivieren, Hetzner-Backups einschalten
 

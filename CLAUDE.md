@@ -40,7 +40,7 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/`. Seit der U
 - **Decklisten** verweisen auf Karten (Oracle), nicht auf Druckversionen. Bereiche: Commander, Deck, Kandidaten. Dazu je Zeile eine freie Kategorie und „als Proxy geplant“. Varianten sind Kopien.
 - **Tausch:** Bei gebauten Decks ändern sich Deckliste und Lagerort gemeinsam. Das neue Exemplar kommt nur aus Bulk oder „ohne Lagerort“, nie aus einem anderen Deck. Proxies sind erlaubt und im Vorschlag gekennzeichnet. Ein Tausch darf auch einseitig sein (nur rein oder nur raus), z. B. bei unvollständigen Decks. Die alte Karte geht nach „ohne Lagerort“; *Aus Decks* entfällt. Die Datenbank ändert sich sofort, die Umsteck-Liste in der App zeigt, was physisch noch zu tun ist.
 - **Geplanter Tausch:** Ist die neue Karte nicht frei, bleibt die alte im Deck. Er wird nie automatisch ausgeführt.
-- **Freigabe:** Claude schreibt erst nach Zustimmung des Nutzers im Chat. Zusätzlich stehen die schreibenden Werkzeuge in claude.ai auf „Bestätigung erforderlich“. Claude ändert Lagerorte nur über einen Tausch.
+- **Freigabe:** Claude schreibt erst nach Zustimmung des Nutzers im Chat. Zusätzlich stehen die schreibenden Werkzeuge in claude.ai auf „Immer fragen“ (nicht „Genehmigung erforderlich“, das überspringt der Auto-Modus). Claude ändert Lagerorte nur über einen Tausch.
 - **Inventur** (Deck mit „Ersetzen“ neu scannen): Der Scan gewinnt, die Deckliste wird angepasst und die Änderung protokolliert. Kandidaten und geplante Tausche bleiben.
 - **Deckliste folgt dem Lagerort (12.12.2026):** Auch Ergänzen, Verschieben und Bearbeiten in der App ändern die Deckliste eines gebauten Decks mit. Deckliste und Lagerort stimmen so immer überein.
 - **Wantlists** werden abgeleitet, nicht gespeichert.

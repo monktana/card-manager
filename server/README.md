@@ -75,6 +75,6 @@ Danach die Anwendung wieder starten und mit `ping` prüfen. `cards.db` muss nich
 
 Unter *Einstellungen → Connectors* einen eigenen Connector mit `https://<domain>/mcp` anlegen, verbinden und das Passwort eingeben. Danach Claude bitten, den Card Manager anzupingen. `starts` zählt die Serverstarts: Steigt die Zahl nach einem neuen Deployment, statt wieder bei 1 anzufangen, liegen die Daten richtig auf dem Volume.
 
-Alle schreibenden Werkzeuge in den Einstellungen des Connectors auf „Bestätigung erforderlich“ stellen. Ältere Chats behalten ihre alte Werkzeugliste, nach neuen Werkzeugen also einen neuen Chat beginnen.
+Alle schreibenden Werkzeuge in den Einstellungen des Connectors auf „Immer fragen“ (nicht „Genehmigung erforderlich“, das überspringt der Auto-Modus) stellen. Ältere Chats behalten ihre alte Werkzeugliste, nach neuen Werkzeugen also einen neuen Chat beginnen.
 
 **Domain wechseln:** DNS, Domain in Coolify und `PUBLIC_URL` ändern, neu deployen, den Connector in Claude neu anlegen.
