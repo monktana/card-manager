@@ -448,6 +448,16 @@ def copy_decklist(db: Database, deck_name: str, new_name: str, reason: str) -> d
         return {"deck": deck["name"], "kopie_von": source["name"], **_after(con, deck)}
 
 
+def delete_idea(db: Database, deck_name: str) -> dict:
+    """Löscht eine Deckidee mit Protokoll. Gebaute Decks lassen sich so nicht löschen."""
+    with db.transaction() as con:
+        deck = _deck(con, deck_name)
+        if deck["location_id"] is not None:
+            raise ChangeRejected(f"„{deck['name']}“ ist ein gebautes Deck und lässt sich nicht löschen.")
+        con.execute("DELETE FROM decklists WHERE id = ?", (deck["id"],))
+        return {"geloescht": deck["name"]}
+
+
 # --- Hilfen ---
 
 _DECK_SQL = """SELECT d.id, d.name, d.location_id, l.kind, l.name AS location_name

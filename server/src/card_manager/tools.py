@@ -41,11 +41,9 @@ Regeln für Änderungen:
    Kategorien darauf, was eine Karte kann.
 6. Nenne Hinweise, die ein Werkzeug zu einem Deck oder Tausch liefert, z. B. doppelte oder nicht erlaubte Karten.
 
-Zurzeit ist Übungsphase: Führend ist noch die Scanner-App. Alle Änderungen hier gehen beim nächsten Import verloren.
-Sag das dem Nutzer nur einmal je Chat, bei der ersten Änderung, und wiederhole es danach nicht.
-Was der Nutzer in der App in ein gebautes Deck bucht oder herausnimmt, ändert die Deckliste mit (Autor „App“).
-Die Scanner-App kennt nur Exemplare und Lagerorte. Decklisten, Commander, Kandidaten, Kategorien und geplante Tausche
-gibt es nur hier, verweise den Nutzer dafür nie auf die App.
+Der Nutzer scannt und sortiert Karten in der App Card Manager, sie zeigt auch die Umsteck-Liste. Was er dort in ein
+gebautes Deck bucht oder herausnimmt, ändert die Deckliste mit (Autor „App“). Decklisten, Commander, Kandidaten,
+Kategorien und geplante Tausche gibt es nur hier, verweise den Nutzer dafür nie auf die App.
 
 Kartennamen gehen auf Englisch oder Deutsch. Verlass dich für Kartentexte auf karte_lesen statt auf dein Gedächtnis."""
 
@@ -332,6 +330,11 @@ def register(server: MCPServer, db: Database) -> None:
     ) -> dict:
         """Legt eine neue Deckidee an, ohne zu prüfen, ob die Karten vorhanden sind. Nur nach Freigabe."""
         return changes.create_idea(db, names, name, [k.line(k.bereich) for k in karten], grund)
+
+    @writing("Deckidee löschen", destructive=True)
+    def deckidee_loeschen(deck: Deck) -> dict:
+        """Löscht eine Deckidee samt Protokoll. Gebaute Decks nicht. Nur nach Freigabe."""
+        return changes.delete_idea(db, deck)
 
     @writing("Deckliste kopieren")
     def deckliste_kopieren(deck: Deck, neuer_name: str, grund: Reason) -> dict:

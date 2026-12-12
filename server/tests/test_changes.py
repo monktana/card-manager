@@ -484,6 +484,20 @@ def test_kopie_ist_eine_unabhaengige_deckidee(db, swap):
     assert [d["gebaut"] for d in queries.list_decklists(db) if d["name"] == "Zwerge 2"] == [False]
 
 
+def test_nur_deckideen_lassen_sich_loeschen(db, swap):
+    swap("Mountain", "Sol Ring", deck="zwerge")
+    before = dump(db)
+    with pytest.raises(ChangeRejected, match="gebautes Deck"):
+        changes.delete_idea(db, "zwerge")
+    with pytest.raises(ChangeRejected, match="Es gibt keine"):
+        changes.delete_idea(db, "zwer")
+    assert dump(db) == before
+    changes.delete_idea(db, "idee")
+    assert "idee" not in [d["name"] for d in queries.list_decklists(db)]
+    with db.transaction() as con:
+        assert con.execute("SELECT COUNT(*) FROM changelog c LEFT JOIN decklists d ON d.id = c.decklist_id WHERE d.id IS NULL").fetchone()[0] == 0
+
+
 def test_schreiben_braucht_den_genauen_namen(swap):
     with pytest.raises(ChangeRejected, match="Es gibt: blau, idee, zwerge"):
         swap("Mountain", "Sol Ring", deck="zwer")
@@ -525,6 +539,8 @@ def test_uebrige_werkzeuge(server):
     call(server, "deckidee_anlegen", name="Neu", karten=[{"name": "Sol Ring", "bereich": "deck"}], grund="Test")
     call(server, "deckliste_kopieren", deck="Neu", neuer_name="Neu 2", grund="Test")
     assert len(call(server, "decklisten_auflisten")) == 5
+    assert call(server, "deckidee_loeschen", deck="Neu 2") == {"geloescht": "Neu 2"}
+    assert len(call(server, "decklisten_auflisten")) == 4
 
 
 # --- Migration ---
