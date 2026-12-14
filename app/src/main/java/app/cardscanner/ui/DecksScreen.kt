@@ -109,7 +109,8 @@ private fun DeckTile(deck: Deck, value: Double?, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(10.dp)) {
             val commanders = deck.commanders
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            // Feste Höhe, damit alle Kacheln gleich groß sind, egal wie viele Commander es gibt.
+            Row(Modifier.fillMaxWidth().height(140.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 if (commanders.isEmpty()) {
                     CardThumb(null, "Kein Commander", width = 100.dp)
                 } else {
@@ -124,7 +125,7 @@ private fun DeckTile(deck: Deck, value: Double?, onClick: () -> Unit) {
             Text(deck.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 commanders.joinToString(" + ") { it.name }.ifEmpty { "kein Commander" },
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall, color = Color.Gray, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
@@ -140,9 +141,11 @@ private fun DeckTile(deck: Deck, value: Double?, onClick: () -> Unit) {
                 "$toMove umzustecken".takeIf { toMove > 0 },
                 "${deck.moves.size} offen".takeIf { deck.moves.isNotEmpty() },
             )
-            if (status.isNotEmpty()) {
-                Text(status.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-            }
+            // Die Statuszeile hält ihren Platz auch ohne Inhalt.
+            Text(
+                status.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary,
+                minLines = 1, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

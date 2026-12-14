@@ -48,6 +48,15 @@ class CollectionQueryTest {
     }
 
     @Test
+    fun `Schnellsuche ignoriert Akzente und verzeiht Tippfehler nur auf Wunsch`() {
+        assertEquals(listOf(4L), names(CollectionFilter(text = "Dain")))
+        assertEquals(listOf(4L), names(CollectionFilter(text = "eisenfuss")))
+        assertEquals(emptyList<Long>(), names(CollectionFilter(text = "Dian")))
+        assertEquals(listOf(4L), names(CollectionFilter(text = "Dian", fuzzy = true)))
+        assertEquals(listOf(2L, 3L), names(CollectionFilter(text = "sol rnig", fuzzy = true)))
+    }
+
+    @Test
     fun `Farben genau, enthaelt, hoechstens und Identitaet`() {
         assertEquals(listOf(1L), names(CollectionFilter(colors = setOf('R', 'W'), colorMode = ColorMode.EXACT)))
         assertEquals(listOf(1L, 4L), names(CollectionFilter(colors = setOf('R'), colorMode = ColorMode.INCLUDES)))

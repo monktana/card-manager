@@ -46,8 +46,10 @@ val RARITIES = linkedMapOf(
 
 /** Alle Filter werden mit UND verknüpft. Leere Felder filtern nicht. */
 data class CollectionFilter(
-    /** Schnellsuche: Name EN/DE, Set, Lagerort; jedes Wort muss vorkommen. */
+    /** Schnellsuche: Name EN/DE, Set, Lagerort; jedes Wort muss vorkommen. Akzente und Satzzeichen zählen nicht. */
     val text: String = "",
+    /** Schnellsuche verzeiht Tippfehler (siehe [Search.similar]). */
+    val fuzzy: Boolean = false,
     val oracleText: String = "",
     /** Aus W, U, B, R, G; „C“ allein heißt farblos. */
     val colors: Set<Char> = emptySet(),
@@ -81,15 +83,21 @@ data class CollectionFilter(
     fun matches(item: CollectionItem): Boolean {
         val e = item.entry
         val card = item.card
-        if (!words(text).all { w -> listOfNotNull(e.name, e.printedName, card?.nameDe, e.setCode, e.setName, item.location?.name).any { it.contains(w, true) } }) return false
-        if (oracleText.isNotBlank() && card == null) return false
-        if (oracleText.isNotBlank() && listOfNotNull(card!!.text, card.textDe).none { it.contains(oracleText.trim(), true) }) return false
+        val query = Search.words(text)
+        if (query.isNotEmpty()) {
+            val fields = listOfNotNull(e.name, e.printedName, card?.nameDe, e.setCode, e.setName, item.location?.name)
+            if (!query.all { w -> if (fuzzy) Search.similar(fields, w) else Search.contains(fields, w) }) return false
+        }
+        if (oracleText.isNotBlank()) {
+            val phrase = Search.normalize(oracleText)
+            if (card == null || listOfNotNull(card.text, card.textDe).none { Search.normalize(it).contains(phrase) }) return false
+        }
         if (colors.isNotEmpty() && (card == null || !colorsMatch(if (identity) card.colorIdentity else card.colors))) return false
-        if (type.isNotBlank() && (card == null || !words(type).all { card.type.contains(it, true) })) return false
+        if (type.isNotBlank() && (card == null || !Search.words(type).all { Search.contains(listOf(card.type), it) })) return false
         if (manaMin != null && (card == null || card.manaValue < manaMin)) return false
         if (manaMax != null && (card == null || card.manaValue > manaMax)) return false
         if (rarities.isNotEmpty() && e.rarity !in rarities) return false
-        if (set.isNotBlank() && !e.setCode.equals(set.trim(), true) && !e.setName.contains(set.trim(), true)) return false
+        if (set.isNotBlank() && !e.setCode.equals(set.trim(), true) && !Search.normalize(e.setName).contains(Search.normalize(set))) return false
         if (locations.isNotEmpty() && (e.locationId ?: NO_LOCATION) !in locations) return false
         if (freeOnly && !item.free) return false
         if (!foil.allows(e.foil) || !proxy.allows(e.proxy)) return false
@@ -112,8 +120,6 @@ data class CollectionFilter(
 
     companion object {
         const val NO_LOCATION = -1L
-
-        private fun words(text: String) = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
 
         private fun TriState.allows(value: Boolean) = this == TriState.ANY || (this == TriState.YES) == value
     }

@@ -137,6 +137,15 @@ fun CollectionScreen(
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+            val approximate by viewModel.approximate.collectAsState()
+            if (approximate) {
+                Text(
+                    "Keine genauen Treffer, ähnliche Namen:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
             if (items.isEmpty()) {
                 Text(
                     if (query.isBlank() && filter.activeCount == 0) "Die Sammlung ist leer. Scanne Karten oder füge sie über + hinzu."

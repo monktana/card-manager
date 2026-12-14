@@ -50,13 +50,23 @@ class CollectionViewModel(
             CollectionQuery.items(entries, cards.associateBy { it.oracleId })
         }.flowOn(Dispatchers.Default)
 
-    /** Gefiltert und sortiert. */
-    val items: StateFlow<List<CollectionItem>> =
+    /** Ergebnis der Schnellsuche; [approximate], wenn es keine genauen Treffer gab und ähnliche Namen gezeigt werden. */
+    private data class Result(val items: List<CollectionItem>, val approximate: Boolean)
+
+    private val result: StateFlow<Result> =
         combine(allItems, query, filter, sort, descending) { all, q, f, order, desc ->
-            val active = f.copy(text = q)
-            CollectionQuery.sortEntries(all.filter(active::matches), order, desc)
+            val exact = all.filter(f.copy(text = q)::matches)
+            val fallback = if (exact.isEmpty() && q.isNotBlank()) all.filter(f.copy(text = q, fuzzy = true)::matches) else emptyList()
+            Result(CollectionQuery.sortEntries(exact.ifEmpty { fallback }, order, desc), fallback.isNotEmpty())
         }.flowOn(Dispatchers.Default)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Result(emptyList(), false))
+
+    /** Gefiltert und sortiert. */
+    val items: StateFlow<List<CollectionItem>> = result.map { it.items }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val approximate: StateFlow<Boolean> = result.map { it.approximate }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val groups: StateFlow<List<CardGroup>> =
         combine(items, sort, descending) { list, order, desc -> CollectionQuery.groups(list, order, desc) }
