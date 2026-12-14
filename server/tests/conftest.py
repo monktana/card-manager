@@ -37,7 +37,7 @@ CARDS = [
              {"name": "Fire", "mana_cost": "{1}{R}", "type_line": "Instant", "oracle_text": "Fire deals 2 damage."},
              {"name": "Ice", "mana_cost": "{1}{U}", "type_line": "Instant", "oracle_text": "Tap target permanent."}]),
     card("dwarf-token", "Dwarf", layout="token", type_line="Token Creature — Dwarf", colors=["R"], power="1",
-         toughness="1", number="8"),
+         toughness="1", number="8", image_uris={"normal": "https://img/dwarf.jpg"}),
     card("maker", "Dwarf Maker", mana_cost="{X}{R}", cmc=1, type_line="Artifact Creature — Dwarf", colors=["R"],
          color_identity=["R"], number="9",
          all_parts=[{"id": "dwarf-token-en-8", "component": "token", "name": "Dwarf", "type_line": "Token"}]),

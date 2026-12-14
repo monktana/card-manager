@@ -586,16 +586,28 @@ def analyse(
         lines = [analysis.Line(data[oid], n, category.get(oid)) for oid, n in quantity.items() if n > 0]
         result = {"deck": deck["name"], **analysis.mana(lines)}
         if with_tokens:
-            def lookup(token_id: str) -> dict | None:
-                row = con.execute(
-                    """SELECT c.data FROM cards.printings p JOIN cards.cards c ON c.oracle_id = p.oracle_id
-                       WHERE p.scryfall_id = ?""",
-                    (token_id,),
-                ).fetchone()
-                return json.loads(row["data"]) if row else None
-
-            result["token"] = analysis.tokens(lines, lookup)
+            result["token"] = analysis.tokens(lines, token_lookup(con))
     return result
+
+
+def token_lookup(con: sqlite3.Connection):
+    """Kartendaten zu einer Token-ID (Scryfall-ID eines Drucks) oder None."""
+    def lookup(token_id: str) -> dict | None:
+        row = con.execute(
+            """SELECT c.data FROM cards.printings p JOIN cards.cards c ON c.oracle_id = p.oracle_id
+               WHERE p.scryfall_id = ?""",
+            (token_id,),
+        ).fetchone()
+        return json.loads(row["data"]) if row else None
+    return lookup
+
+
+def token_image(con: sqlite3.Connection):
+    """Bild-URL zu einer Token-ID oder None."""
+    def image(token_id: str) -> str | None:
+        row = con.execute("SELECT image_url FROM cards.printings WHERE scryfall_id = ?", (token_id,)).fetchone()
+        return row["image_url"] if row else None
+    return image
 
 
 def changelog(db: Database, name: str, limit: int = 20) -> list[dict]:

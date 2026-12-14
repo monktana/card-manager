@@ -296,8 +296,9 @@ def test_decks_wie_bei_claude(api, db, names):
             assert sorted((z["name"], z["anzahl"]) for z in deck["zeilen"] if z["bereich"] == section) == sorted(
                 (c["name"], c["anzahl"]) for c in claude[section]
             )
-        analysed = queries.analyse(db, names, name, [], [])
-        assert deck["auswertung"] == {k: v for k, v in analysed.items() if k != "deck"}
+        analysed = queries.analyse(db, names, name, [], [], with_tokens=True)
+        token = [{k: v for k, v in t.items() if k != "bild"} for t in deck["auswertung"]["token"]]
+        assert {**deck["auswertung"], "token": token} == {k: v for k, v in analysed.items() if k != "deck"}
         assert deck["protokoll"] == queries.changelog(db, name, 100)
 
 
@@ -307,6 +308,21 @@ def test_decks_zeilen_haben_kartendaten(api):
     assert zwerge["gebaut"] and zwerge["lagerort_id"] == 1
     line = next(z for z in zwerge["zeilen"] if z["name"] == "Mountain")
     assert line["haupttyp"] == "Land" and line["land"] is True and line["manawert"] == 0
+
+
+def test_decks_token_mit_bild(api, db):
+    with db.transaction() as con:
+        deck = con.execute("SELECT id FROM decklists WHERE name = 'zwerge'").fetchone()
+        con.execute(
+            "INSERT INTO decklist_lines (decklist_id, oracle_id, name, section, quantity) VALUES (?, 'maker', 'Dwarf Maker', 'deck', 1)",
+            (deck["id"],),
+        )
+    decks = api.get("/api/decks", headers={"Authorization": f"Bearer {TOKEN}"}).json()["decks"]
+    zwerge = next(d for d in decks if d["name"] == "zwerge")
+    assert zwerge["auswertung"]["token"] == [{
+        "token": "Dwarf", "staerke": "1/1", "farben": "R", "typ": "Token Creature — Dwarf", "text": "",
+        "karten": ["Dwarf Maker"], "bild": "https://img/dwarf.jpg",
+    }]
 
 
 def test_decks_nur_mit_token(api):

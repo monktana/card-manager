@@ -50,11 +50,15 @@ def _deck(con: sqlite3.Connection, deck: sqlite3.Row) -> dict:
         "ueberzaehlig_im_lagerort": extra,
         "geplante_tausche": queries.planned_swaps(con, deck["id"]),
         "umstecken": queries.open_moves(con, deck["id"]),
-        "auswertung": analysis.mana(
-            [analysis.Line(queries._data(line), line["quantity"], line["category"]) for line in in_deck]
-        ),
+        "auswertung": _analysis(con, in_deck),
         "protokoll": [{"wann": r["at"], "wer": r["author"], "was": r["text"]} for r in log],
     }
+
+
+def _analysis(con: sqlite3.Connection, in_deck: list[sqlite3.Row]) -> dict:
+    """Wie das Werkzeug `auswertung`, dazu die Token mit Bild."""
+    lines = [analysis.Line(queries._data(line), line["quantity"], line["category"]) for line in in_deck]
+    return {**analysis.mana(lines), "token": analysis.tokens(lines, queries.token_lookup(con), queries.token_image(con))}
 
 
 def _line(line: sqlite3.Row, image: str | None) -> dict:

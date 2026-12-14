@@ -140,9 +140,11 @@ def mana(lines: list[Line]) -> dict:
     }
 
 
-def tokens(lines: list[Line], lookup) -> list[dict]:
-    """Welche Karten welche Token erzeugen. [lookup] liefert die Daten zu einer Token-ID oder None."""
+def tokens(lines: list[Line], lookup, image=None) -> list[dict]:
+    """Welche Karten welche Token erzeugen. [lookup] liefert die Daten zu einer Token-ID oder None,
+    [image] auf Wunsch die Bild-URL zu einer Token-ID (dann bekommt jeder Token „bild“)."""
     grouped: dict[tuple, set[str]] = {}
+    ids: dict[tuple, set[str]] = {}
     for line in lines:
         for part in line.data.get("parts") or []:
             if part.get("component") != "token":
@@ -153,8 +155,13 @@ def tokens(lines: list[Line], lookup) -> list[dict]:
             text = " // ".join(face.get("oracle_text") or "" for face in faces(token)).strip(" /")
             key = (part["name"], power, colors, token.get("type_line") or part.get("type_line", ""), text)
             grouped.setdefault(key, set()).add(line.data["name"])
-    return [
-        {"token": name, "staerke": power, "farben": colors or "farblos", "typ": kind, "text": text,
-         "karten": sorted(cards)}
-        for (name, power, colors, kind, text), cards in sorted(grouped.items())
-    ]
+            ids.setdefault(key, set()).add(part["id"])
+    result = []
+    for key, cards in sorted(grouped.items()):
+        name, power, colors, kind, text = key
+        item = {"token": name, "staerke": power, "farben": colors or "farblos", "typ": kind, "text": text,
+                "karten": sorted(cards)}
+        if image is not None:
+            item["bild"] = next((url for url in map(image, sorted(ids[key])) if url), None)
+        result.append(item)
+    return result
