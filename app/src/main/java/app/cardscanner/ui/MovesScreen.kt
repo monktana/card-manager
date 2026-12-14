@@ -46,7 +46,7 @@ fun MovesScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Umstecken", style = MaterialTheme.typography.titleLarge)
-                Text("$open offen", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text("$open offen", style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
             }
             TextButton(onClick = viewModel::refresh) { Text("↻") }
             Button(enabled = done.isNotEmpty() && !busy, onClick = { viewModel.checkOff(done) { done = emptySet() } }) {
@@ -82,9 +82,9 @@ fun MovesScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
                             Text(
                                 listOfNotNull(move.printing, "Foil".takeIf { move.foil }, "Proxy".takeIf { move.proxy })
                                     .joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                                style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
                             )
-                            Text("${move.source}  →  ${move.target}", style = MaterialTheme.typography.bodyMedium)
+                            Text("${move.source}  →  ${move.target}", style = MaterialTheme.typography.bodyLarge)
                         }
                         IconButton(onClick = { onShowCard(move.card) }) {
                             Icon(Icons.Outlined.Info, contentDescription = "Kartendetail")

@@ -59,7 +59,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
@@ -212,7 +211,7 @@ private fun ScanSessionScreen(controller: ScanController, session: ScanSession, 
                     modifier = Modifier.weight(1f),
                 )
             }
-            state.message?.let { Text(it, color = Color(0xFFFFAB91), fontSize = 13.sp) }
+            state.message?.let { Text(it, color = Color(0xFFFFAB91), style = MaterialTheme.typography.bodyMedium) }
             if (diagnostics) Diagnostics(controller)
 
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
@@ -278,7 +277,7 @@ private fun StatusBar(
                 if (counted != null) {
                     Text(
                         "${session.count(counted)} in dieser Sitzung · gleiche Karte nachgeschoben? +1",
-                        color = Color.White, fontSize = 12.sp,
+                        color = Color.White, style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
@@ -299,11 +298,11 @@ private fun Diagnostics(controller: ScanController) {
         val p = state.parsed
         Text(
             "Diagnose · OCR ${state.ocrMs} ms · gelesen: " + (p?.let { "${it.setCode} ${it.number} ${it.language ?: "?"}" } ?: "–"),
-            fontSize = 12.sp, color = Color.LightGray,
+            style = MaterialTheme.typography.bodySmall, color = Color.LightGray,
         )
         OutlinedButton(onClick = controller::requestCapture) { Text("Nicht erkannt: Bild speichern") }
         LazyColumn(Modifier.heightIn(max = 120.dp)) {
-            items(state.rawLines) { Text(it, color = Color.Gray, fontFamily = FontFamily.Monospace, fontSize = 11.sp) }
+            items(state.rawLines) { Text(it, color = Color.Gray, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
@@ -325,12 +324,12 @@ private fun RecentRow(
             Text(entry.printedName ?: entry.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 "${entry.setCode.uppercase()} ${entry.collectorNumber} · ${entry.lang.uppercase()}",
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
             )
             Row {
-                FilterChip(selected = scanned.foil, onClick = onFoil, label = { Text("Foil", fontSize = 12.sp) })
+                FilterChip(selected = scanned.foil, onClick = onFoil, label = { Text("Foil", style = MaterialTheme.typography.bodySmall) })
                 SpacerW(6.dp)
-                FilterChip(selected = scanned.proxy, onClick = onProxy, label = { Text("Proxy", fontSize = 12.sp) })
+                FilterChip(selected = scanned.proxy, onClick = onProxy, label = { Text("Proxy", style = MaterialTheme.typography.bodySmall) })
             }
         }
         TextButton(onClick = onMinus) { Text("−") }

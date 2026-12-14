@@ -56,7 +56,7 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/`. Seit der U
 - **Decks:** Übersicht mit Kacheln, Decks und Deckideen getrennt. Detail mit Liste, Auswertung, Offen, Protokoll.
 - **Auswertung:** Manakurve nach Kartentyp, Ø-Manawert, Kartentypen, Farbsymbole und Farbquellen, Kategorien, Deckwert. Token nur bei Claude.
 - **Kartendetail:** Bild, Text EN/DE, Preis, eigene Exemplare mit Lagerort, Decklisten.
-- **Anpassungen (14.12.2026):** Reiter Sammlung, Decks, Scannen, Umstecken. Kartenvorschauen zeigen nur das Artwork (Scryfall `art_crop`). Deck-Kacheln mit Commander-Artwork, Name oben, Farbidentität unten rechts. Kartendetail mit Sprachwahl English/Deutsch für Name und Text (bleibt gespeichert). Die Schnellsuche ignoriert Akzente und sucht ohne genaue Treffer ähnliche Namen.
+- **Anpassungen (14.12.2026):** Reiter Sammlung, Decks, Scannen, Umstecken. Kartenvorschauen zeigen nur das Artwork (Scryfall `art_crop`). Deck-Kacheln mit Commander-Artwork, Name oben, Farbidentität unten rechts. Kartendetail mit Sprachwahl English/Deutsch für Name und Text (bleibt gespeichert). Die Schnellsuche ignoriert Akzente und sucht ohne genaue Treffer ähnliche Namen. Manakosten, Farbidentität und Symbole im Kartentext als offizielle Scryfall-Symbole (SVG, vorab in den Bild-Cache geladen). Schriftgrößen: Titel `titleLarge`, Überschrift `titleMedium`, Text `bodyLarge`, Nebeninfo `bodyMedium`, Klein `bodySmall`; keine festen `sp`-Werte.
 
 **Nicht geplant:** Preisverlauf, Combos, Bracket-Prüfung, Starthand-Simulation, Web-Oberfläche, Handel, mehrere Nutzer, Zustand von Karten.
 

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,7 +82,7 @@ fun DecksScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Decks", style = MaterialTheme.typography.titleLarge)
-                Text("Ändern geht nur über Claude", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text("Ändern geht nur über Claude", style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
             }
             TextButton(onClick = viewModel::refresh) { Text("↻") }
         }
@@ -102,7 +101,7 @@ fun DecksScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
             listOf("Decks" to built, "Deckideen" to ideas).forEach { (title, group) ->
                 if (group.isEmpty()) return@forEach
                 item(key = "titel-$title", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+                    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
                 }
                 items(group, key = { it.id }) { DeckTile(it, it.locationId?.let { id -> values[id] }, onClick = { selected = it.id }) }
             }
@@ -123,12 +122,12 @@ private fun DeckTile(deck: Deck, value: Double?, onClick: () -> Unit) {
         }
         Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 6.dp)) {
             Text(
-                deck.name, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall,
+                deck.name, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
                 commanders.joinToString(" + ") { it.name }.ifEmpty { "kein Commander" },
-                color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -147,17 +146,17 @@ private fun DeckTile(deck: Deck, value: Double?, onClick: () -> Unit) {
                 )
                 if (status.isNotEmpty()) {
                     Text(
-                        status.joinToString(" · "), color = Color(0xFFFFCC80), style = MaterialTheme.typography.labelSmall,
+                        status.joinToString(" · "), color = Color(0xFFFFCC80), style = MaterialTheme.typography.bodySmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(
                     "${deck.cardCount}/100", color = if (deck.cardCount == 100) Color.White else Color(0xFFFF8A80),
-                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
                 )
                 value?.let {
                     Text(
-                        euro(it), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall,
+                        euro(it), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall,
                         maxLines = 1, softWrap = false,
                     )
                 }
@@ -173,23 +172,11 @@ private fun identity(commanders: List<DeckLine>): String {
     return "WUBRG".filter { it in all }.ifEmpty { "C" }
 }
 
-private val MANA_COLORS = mapOf(
-    'W' to Color(0xFFF8F6D8), 'U' to Color(0xFFC1D7E9), 'B' to Color(0xFFBAB1AB),
-    'R' to Color(0xFFE49977), 'G' to Color(0xFFA3C095), 'C' to Color(0xFFCAC5C0),
-)
-
+/** Farbidentität mit den offiziellen Symbolen. */
 @Composable
 private fun ColorPips(colors: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        colors.forEach { c ->
-            Box(
-                Modifier.size(19.dp).clip(CircleShape).background(MANA_COLORS[c] ?: Color.Gray)
-                    .border(1.dp, Color.Black.copy(alpha = 0.6f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("$c", color = Color(0xFF1A1A1A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        colors.forEach { ManaSymbol("$it", Modifier.size(20.dp).border(1.dp, Color.Black.copy(alpha = 0.5f), CircleShape)) }
     }
 }
 
@@ -209,7 +196,7 @@ private fun DeckDetail(deck: Deck, value: Double?, onBack: () -> Unit, onShowCar
                         "${deck.cardCount}/100",
                         value?.let { "Wert ${euro(it)} ohne Proxies" },
                     ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                    style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
                 )
             }
         }
@@ -253,7 +240,7 @@ private fun DeckList(deck: Deck, onShowCard: (String) -> Unit) {
         if (deck.hints.isNotEmpty()) {
             item("hinweise") {
                 Column(Modifier.padding(16.dp)) {
-                    deck.hints.forEach { Text("• $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                    deck.hints.forEach { Text("• $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge) }
                 }
             }
         }
@@ -270,7 +257,7 @@ private fun LazyListScope.lineGroup(title: String, lines: List<DeckLine>, onShow
     item(key = "gruppe-$title") {
         Text(
             "$title (${lines.sumOf { it.quantity }})",
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
         )
     }
@@ -289,15 +276,14 @@ private fun LazyListScope.lineGroup(title: String, lines: List<DeckLine>, onShow
                         line.category,
                         "Proxy geplant".takeIf { line.proxyPlanned },
                     ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium, color = Color.Gray, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(cost(line.cost), style = MaterialTheme.typography.bodyMedium)
+            ManaCost(line.cost, size = 16.dp)
         }
     }
 }
 
-private fun cost(raw: String) = cardCost(raw)
 
 // --- Auswertung ---
 
@@ -330,9 +316,9 @@ private fun DeckAnalysisView(deck: Deck) {
         Heading("Farben")
         Row(Modifier.fillMaxWidth()) {
             Text("", Modifier.weight(1f))
-            Text("Symbole", Modifier.width(72.dp), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-            Text("Lands", Modifier.width(56.dp), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-            Text("andere", Modifier.width(56.dp), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text("Symbole", Modifier.width(72.dp), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
+            Text("Lands", Modifier.width(56.dp), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
+            Text("andere", Modifier.width(56.dp), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
         }
         a.colors.filter { it.symbols > 0 || it.lands > 0 || it.nonlandSources.isNotEmpty() }.forEach { c ->
             var open by rememberSaveable(c.name) { mutableStateOf(false) }
@@ -344,7 +330,7 @@ private fun DeckAnalysisView(deck: Deck) {
                     Text("${c.nonlandSources.size}" + if (c.nonlandSources.isEmpty()) "" else if (open) " ▴" else " ▾", Modifier.width(56.dp))
                 }
                 if (open) {
-                    Text(c.nonlandSources.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    Text(c.nonlandSources.joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
                 }
             }
         }
@@ -364,8 +350,8 @@ private fun DeckAnalysisView(deck: Deck) {
 @Composable
 private fun Stat(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.headlineSmall)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        Text(value, style = MaterialTheme.typography.titleLarge)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
     }
 }
 
@@ -449,7 +435,7 @@ private fun ManaCurve(curve: Map<Int, Map<String, Int>>) {
                 if (types.isEmpty()) "keine Karten"
                 else TYPE_COLORS.keys.filter { it in types }.plus(types.keys.filter { it !in TYPE_COLORS })
                     .joinToString(", ") { "${types.getValue(it)} ${TYPE_LABELS[it] ?: it}" },
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(top = 8.dp),
         )
     }
@@ -467,12 +453,12 @@ private fun DeckOpen(deck: Deck) {
             deck.missing.forEach { m ->
                 Column(Modifier.padding(bottom = 8.dp)) {
                     Text((if (m.missing > 1) "${m.missing}× " else "") + m.name, fontWeight = FontWeight.Medium)
-                    if (m.toMove > 0) Text("${m.toMove} umzustecken aus: ${m.lying.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
+                    if (m.toMove > 0) Text("${m.toMove} umzustecken aus: ${m.lying.joinToString(", ")}", style = MaterialTheme.typography.bodyMedium)
                     if (m.toBuy > 0) {
                         Text(
                             "${m.toBuy} zu beschaffen" +
                                 if (m.onlyInOtherDecks.isNotEmpty()) " (steckt in ${m.onlyInOtherDecks.joinToString(", ")})" else "",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary,
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary,
                         )
                     }
                 }
@@ -492,10 +478,10 @@ private fun DeckOpen(deck: Deck) {
                             if (s.possibleNow) "jetzt möglich, Claude fragen" else "${s.toBuy} zu beschaffen",
                             "als Proxy geplant".takeIf { s.proxyPlanned },
                         ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = if (s.possibleNow) MaterialTheme.colorScheme.tertiary else Color.Gray,
                     )
-                    s.reason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+                    s.reason?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.Gray) }
                 }
             }
         }
@@ -506,9 +492,9 @@ private fun DeckOpen(deck: Deck) {
                     Text((if (m.quantity > 1) "${m.quantity}× " else "") + m.card, fontWeight = FontWeight.Medium)
                     Text(
                         listOfNotNull(m.printing.ifEmpty { null }, "Foil".takeIf { m.foil }, "Proxy".takeIf { m.proxy }).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                        style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
                     )
-                    Text("${m.source}  →  ${m.target}", style = MaterialTheme.typography.bodyMedium)
+                    Text("${m.source}  →  ${m.target}", style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
@@ -545,9 +531,9 @@ private fun Notes(text: String) {
                     Text(
                         inline(heading.groupValues[2]),
                         style = when (level) {
-                            1 -> MaterialTheme.typography.titleLarge
-                            2 -> MaterialTheme.typography.titleMedium
-                            else -> MaterialTheme.typography.titleSmall
+                            1 -> MaterialTheme.typography.titleMedium
+                            2 -> MaterialTheme.typography.bodyLarge
+                            else -> MaterialTheme.typography.bodyLarge
                         },
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                     )
@@ -555,7 +541,7 @@ private fun Notes(text: String) {
                 line.matches(Regex("^\\s*([-*_])\\s*\\1\\s*\\1[\\s\\-*_]*$")) -> HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 bullet != null -> ListLine("•", bullet.groupValues[1].length, bullet.groupValues[2])
                 numbered != null -> ListLine(numbered.groupValues[2], numbered.groupValues[1].length, numbered.groupValues[3])
-                else -> Text(inline(line), style = MaterialTheme.typography.bodyMedium)
+                else -> Text(inline(line), style = MaterialTheme.typography.bodyLarge)
             }
         }
     }
@@ -579,7 +565,7 @@ private fun MarkdownTable(lines: List<String>) {
                         Text(
                             inline(cell),
                             Modifier.weight(1f).padding(end = 8.dp),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             fontWeight = if (index == 0) FontWeight.Bold else null,
                         )
                     }
@@ -597,7 +583,7 @@ private fun MarkdownTable(lines: List<String>) {
                                 }
                                 append(inline(cell))
                             },
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(bottom = 2.dp),
                         )
                     }
@@ -611,8 +597,8 @@ private fun MarkdownTable(lines: List<String>) {
 @Composable
 private fun ListLine(marker: String, indent: Int, text: String) {
     Row(Modifier.padding(start = (indent / 2 * 16).dp, bottom = 2.dp)) {
-        Text(marker, Modifier.width(24.dp), style = MaterialTheme.typography.bodyMedium)
-        Text(inline(text), style = MaterialTheme.typography.bodyMedium)
+        Text(marker, Modifier.width(24.dp), style = MaterialTheme.typography.bodyLarge)
+        Text(inline(text), style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -651,7 +637,7 @@ private fun DeckLog(deck: Deck) {
                     OffsetDateTime.parse(entry.at).atZoneSameInstant(ZoneId.systemDefault()).format(TIME)
                 }.getOrDefault(entry.at)
                 Text("$time · ${entry.author}", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                Text(entry.text, style = MaterialTheme.typography.bodyMedium)
+                Text(entry.text, style = MaterialTheme.typography.bodyLarge)
             }
             HorizontalDivider()
         }

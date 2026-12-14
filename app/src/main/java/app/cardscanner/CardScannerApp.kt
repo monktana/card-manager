@@ -16,6 +16,7 @@ import java.io.File
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.svg.SvgDecoder
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okhttp3.OkHttpClient
 
@@ -52,7 +53,10 @@ class CardScannerApp : Application(), SingletonImageLoader.Factory {
             }
             .build()
         return ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { client })) }
+            .components {
+                add(OkHttpNetworkFetcherFactory(callFactory = { client }))
+                add(SvgDecoder.Factory())
+            }
             .build()
     }
 }

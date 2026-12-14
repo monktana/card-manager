@@ -101,7 +101,7 @@ fun LocationField(
             .clickable { open = true }
             .padding(vertical = 8.dp),
     ) {
-        Text("Lagerort", style = MaterialTheme.typography.labelMedium)
+        Text("Lagerort", style = MaterialTheme.typography.bodySmall)
         Text(choice.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
     }
     if (open) {
@@ -147,7 +147,7 @@ private fun LocationDialog(
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("Neuer Lagerort", style = MaterialTheme.typography.labelMedium)
+                Text("Neuer Lagerort", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(4.dp))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     LocationKind.entries.forEachIndexed { i, k ->

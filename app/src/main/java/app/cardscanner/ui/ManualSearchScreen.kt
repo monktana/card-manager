@@ -55,7 +55,7 @@ fun ManualSearchScreen(viewModel: SearchViewModel, onClose: () -> Unit) {
             TextButton(onClick = { if (state.selected != null) viewModel.back() else onClose() }) { Text("← Zurück") }
             Text(
                 state.selected?.let { "Druckversion wählen" } ?: "Karte suchen",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
             )
         }
         if (state.selected == null) {
@@ -120,8 +120,8 @@ private fun CardRow(card: ScryfallCard, detail: String?, onClick: () -> Unit) {
         SpacerW(12.dp)
         Column {
             Text(card.printedName ?: card.name, fontWeight = FontWeight.Bold)
-            if (card.printedName != null) Text(card.name, style = MaterialTheme.typography.bodySmall)
-            detail?.takeIf { it != card.printedName }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+            if (card.printedName != null) Text(card.name, style = MaterialTheme.typography.bodyMedium)
+            detail?.takeIf { it != card.printedName }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.Gray) }
         }
     }
 }

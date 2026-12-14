@@ -134,14 +134,14 @@ fun CollectionScreen(
                     "${items.size} Einträge",
                     "Wert ${euro(items.sumOf { it.value })}",
                 ).joinToString(" · "),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
             val approximate by viewModel.approximate.collectAsState()
             if (approximate) {
                 Text(
                     "Keine genauen Treffer, ähnliche Namen:",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
@@ -252,7 +252,7 @@ private fun SelectionBar(count: Int, onSelectAll: () -> Unit, onDelete: () -> Un
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TextButton(onClick = onCancel) { Text("✕") }
-        Text("$count ausgewählt", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text("$count ausgewählt", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         TextButton(onClick = onSelectAll) { Text("Alle") }
         TextButton(onClick = onMove) { Text("Verschieben") }
         Button(onClick = onDelete, modifier = Modifier.padding(end = 8.dp)) { Text("Löschen") }
@@ -304,14 +304,14 @@ private fun GroupRow(group: CardGroup, open: Boolean, onClick: () -> Unit, onTog
         SpacerW(12.dp)
         Column(Modifier.weight(1f)) {
             Text(group.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            group.nameDe?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
+            group.nameDe?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1) }
             Text(
                 listOfNotNull(
                     group.card?.type,
                     if (group.items.size == 1) "1 Eintrag" else "${group.items.size} Einträge",
                     if (group.freeQuantity == group.quantity) "alle frei" else "${group.freeQuantity} frei",
                 ).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = Color.Gray,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -322,7 +322,7 @@ private fun GroupRow(group: CardGroup, open: Boolean, onClick: () -> Unit, onTog
             horizontalAlignment = Alignment.End,
         ) {
             Text("×${group.quantity} ${if (open) "▴" else "▾"}", style = MaterialTheme.typography.titleMedium)
-            if (group.value > 0) Text(euro(group.value), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            if (group.value > 0) Text(euro(group.value), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
         }
     }
 }
@@ -355,7 +355,7 @@ private fun EntryRow(
         SpacerW(12.dp)
         Column(Modifier.weight(1f)) {
             Text(e.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            e.printedName?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
+            e.printedName?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1) }
             Text(
                 listOfNotNull(
                     "${e.setCode.uppercase()} ${e.collectorNumber}",
@@ -364,13 +364,13 @@ private fun EntryRow(
                     "Proxy".takeIf { e.proxy },
                     item.location?.label ?: "ohne Lagerort",
                 ).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = Color.Gray,
             )
         }
         Column(horizontalAlignment = Alignment.End) {
             Text("×${e.quantity}", style = MaterialTheme.typography.titleMedium)
-            e.price?.let { Text(euro(it), style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+            e.price?.let { Text(euro(it), style = MaterialTheme.typography.bodyMedium, color = Color.Gray) }
         }
     }
 }
@@ -391,7 +391,7 @@ private fun SyncLine(viewModel: CollectionViewModel) {
     )
     Text(
         parts.joinToString(" · ") + " · ↻",
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.bodyMedium,
         color = if (failed > 0 || status.problem != null) Color(0xFFFFB74D) else Color.Gray,
         modifier = Modifier.fillMaxWidth()
             .clickable { if (failed > 0) showQueue = true else viewModel.refresh() }

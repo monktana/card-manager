@@ -119,12 +119,12 @@ private fun CardText(d: CardDetail, german: Boolean) {
     val card = d.card ?: return
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(card.type, Modifier.weight(1f), fontWeight = FontWeight.Medium)
-        Text(cardCost(card.cost))
+        ManaCost(card.cost, size = 20.dp)
     }
     card.stats?.let { Text(it, color = Color.Gray) }
     DetailHeading("Text")
     val text = if (german) card.textDe ?: card.text else card.text
-    Text(text.ifBlank { "–" }, style = MaterialTheme.typography.bodyMedium)
+    SymbolText(text.ifBlank { "–" }, style = MaterialTheme.typography.bodyLarge)
     if (german && card.textDe == null && card.text.isNotBlank()) {
         Text("Keinen deutschen Text gefunden, hier steht der englische.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
     }
@@ -161,13 +161,13 @@ private fun Copies(d: CardDetail, onEdit: (CollectionItem) -> Unit) {
                         "Foil".takeIf { e.foil },
                         "Proxy".takeIf { e.proxy },
                     ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = Color.Gray,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("×${e.quantity}")
-                e.price?.let { Text(euro(it), style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+                e.price?.let { Text(euro(it), style = MaterialTheme.typography.bodyMedium, color = Color.Gray) }
             }
         }
         HorizontalDivider()
@@ -194,11 +194,6 @@ private fun DeckUses(d: CardDetail) {
 
 @Composable
 private fun DetailHeading(text: String) {
-    Text(text, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
 }
 
-/** „{2}{G}{G}“ → „2GG“, Hybrid „{W/B}“ → „(W/B)“. */
-internal fun cardCost(raw: String) = Regex("\\{([^}]*)\\}").replace(raw) { m ->
-    val symbol = m.groupValues[1]
-    if ("/" in symbol) "($symbol)" else symbol
-}

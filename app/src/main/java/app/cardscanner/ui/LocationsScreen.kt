@@ -57,7 +57,7 @@ fun LocationsScreen(viewModel: CollectionViewModel, activeSessionLocationId: Lon
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
                 TextButton(onClick = onClose) { Text("← Zurück") }
-                Text("Lagerorte", style = MaterialTheme.typography.titleMedium)
+                Text("Lagerorte", style = MaterialTheme.typography.titleLarge)
             }
             val notice by viewModel.notice.collectAsState()
             notice?.let {
@@ -82,7 +82,7 @@ fun LocationsScreen(viewModel: CollectionViewModel, activeSessionLocationId: Lon
                             "${s.cardCount} Karten · ${s.entryCount} Einträge" +
                                 (if (s.location.isProxies) " · fester Lagerort, alles hier gilt als Proxy" else "") +
                                 (if (s.location.id == activeSessionLocationId) " · laufende Scan-Sitzung" else ""),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = Color.Gray,
                         )
                     }

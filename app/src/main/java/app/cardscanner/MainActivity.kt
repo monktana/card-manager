@@ -40,7 +40,12 @@ import app.cardscanner.ui.CollectionViewModel
 import app.cardscanner.ui.DecksScreen
 import app.cardscanner.ui.ConnectScreen
 import app.cardscanner.ui.LocationsScreen
+import app.cardscanner.ui.ManaSymbols
 import app.cardscanner.ui.ManualSearchScreen
+import app.cardscanner.ui.prefetchSymbols
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import app.cardscanner.ui.MovesScreen
 import app.cardscanner.ui.ScanTab
 import app.cardscanner.ui.SearchViewModel
@@ -54,6 +59,13 @@ class MainActivity : ComponentActivity() {
         val app = application as CardScannerApp
         controller = ScanController(applicationContext, lifecycleScope, app.repository, app.scryfall)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Mana-Symbole aller bekannten Karten vorab laden, damit sie offline da sind.
+        lifecycleScope.launch {
+            app.repository.cards
+                .map { cards -> cards.flatMap { ManaSymbols.symbols(it.cost + " " + it.text + " " + it.textDe.orEmpty()).toList() }.toSet() }
+                .distinctUntilChanged()
+                .collect { prefetchSymbols(applicationContext, it) }
+        }
 
         val factory = viewModelFactory {
             initializer { CollectionViewModel(app.repository, app.scryfall) }
