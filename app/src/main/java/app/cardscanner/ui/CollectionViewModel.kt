@@ -40,6 +40,9 @@ class CollectionViewModel(
     val moves = repository.moves
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val decks = repository.decks
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val status = repository.status
 
     /** Läuft gerade eine Anfrage an den Server? Dann sind Knöpfe gesperrt. */

@@ -20,6 +20,15 @@ interface CollectionDao {
     @Query("SELECT * FROM moves ORDER BY deck COLLATE NOCASE, id")
     fun observeMoves(): Flow<List<OpenMove>>
 
+    @Query("SELECT * FROM decks ORDER BY name COLLATE NOCASE")
+    fun observeDecks(): Flow<List<DeckRecord>>
+
+    @Query("DELETE FROM decks")
+    suspend fun deleteAllDecks()
+
+    @Insert
+    suspend fun insertDecks(decks: List<DeckRecord>)
+
     @Query("SELECT * FROM entries")
     suspend fun allEntries(): List<CollectionEntry>
 

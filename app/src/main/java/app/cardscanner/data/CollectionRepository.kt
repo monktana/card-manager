@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -41,6 +42,7 @@ class CollectionRepository(
     val locations: Flow<List<StorageLocation>> = dao.observeLocations()
     val locationStats: Flow<List<LocationStats>> = dao.observeLocationStats()
     val moves: Flow<List<OpenMove>> = dao.observeMoves()
+    val decks: Flow<List<Deck>> = dao.observeDecks().map { records -> records.mapNotNull { Deck.parseOrNull(it.json) } }
 
     private val _status = MutableStateFlow(SyncStatus(pending = outbox.all()))
     val status: StateFlow<SyncStatus> = _status
@@ -50,6 +52,7 @@ class CollectionRepository(
         flush()
         try {
             apply(server.state())
+            loadDecks()
         } catch (e: ServerException) {
             _status.update { it.copy(problem = e.message) }
             throw e
@@ -70,12 +73,16 @@ class CollectionRepository(
      * Sitzung ab, wird sie markiert und blockiert die übrigen nicht.
      */
     suspend fun flush() = sending.withLock {
+        var sent = false
         val problem = outbox.sendAll { upload ->
             val response = server.change("/api/scan", upload.body, upload.id)
             apply(response.optJSONObject("stand") ?: throw ServerException("Antwort ohne Stand."))
+            sent = true
             _status.update { it.copy(pending = outbox.all()) }
         }
         _status.update { it.copy(pending = outbox.all(), problem = problem ?: it.problem) }
+        // Scans in ein gebautes Deck ändern die Deckliste mit.
+        if (sent) reloadDecks()
     }
 
     /** Eine abgelehnte Sitzung noch einmal senden (z. B. nach einem Fix am Server). */
@@ -165,7 +172,35 @@ class CollectionRepository(
     private suspend fun change(path: String, body: JSONObject): JSONObject {
         val response = server.change(path, body, newKey())
         apply(response.optJSONObject("stand") ?: throw ServerException("Antwort ohne Stand."))
+        reloadDecks()
         return response.optJSONObject("ergebnis") ?: JSONObject()
+    }
+
+    /** Holt die Decklisten und ersetzt die lokale Kopie. */
+    private suspend fun loadDecks() {
+        val array = server.decks()
+        val records = try {
+            (0 until array.length()).map { i ->
+                val json = array.getJSONObject(i)
+                Deck.parse(json) // Prüft, ob die App die Antwort versteht.
+                DeckRecord(json.getLong("id"), json.getString("name"), json.toString())
+            }
+        } catch (e: JSONException) {
+            throw ServerException("Unerwartete Antwort vom Server: ${e.message}")
+        }
+        db.withTransaction {
+            dao.deleteAllDecks()
+            dao.insertDecks(records)
+        }
+    }
+
+    /** Nach einer Änderung: Die ist schon gebucht, ein Fehler hier wird nur gemeldet. */
+    private suspend fun reloadDecks() {
+        try {
+            loadDecks()
+        } catch (e: ServerException) {
+            _status.update { it.copy(problem = "Decks nicht aktualisiert: ${e.message}") }
+        }
     }
 
     private suspend fun apply(stand: JSONObject) {

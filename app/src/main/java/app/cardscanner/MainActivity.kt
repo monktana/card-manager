@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -35,6 +36,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cardscanner.scan.ScanController
 import app.cardscanner.ui.CollectionScreen
 import app.cardscanner.ui.CollectionViewModel
+import app.cardscanner.ui.DecksScreen
 import app.cardscanner.ui.ConnectScreen
 import app.cardscanner.ui.LocationsScreen
 import app.cardscanner.ui.ManualSearchScreen
@@ -92,7 +94,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val label: String) { SCAN("Scannen"), COLLECTION("Sammlung"), MOVES("Umstecken") }
+private enum class Tab(val label: String) { SCAN("Scannen"), COLLECTION("Sammlung"), DECKS("Decks"), MOVES("Umstecken") }
 
 @Composable
 private fun AppRoot(
@@ -119,6 +121,7 @@ private fun AppRoot(
                                 val icon = when (t) {
                                     Tab.SCAN -> Icons.Filled.Search
                                     Tab.COLLECTION -> Icons.Filled.List
+                                    Tab.DECKS -> Icons.Filled.Star
                                     Tab.MOVES -> Icons.Filled.CheckCircle
                                 }
                                 BadgedBox(badge = { if (t == Tab.MOVES && moves.isNotEmpty()) Badge { Text("${moves.size}") } }) {
@@ -142,6 +145,7 @@ private fun AppRoot(
                 )
                 tab == Tab.SCAN -> scan()
                 tab == Tab.MOVES -> MovesScreen(collectionViewModel)
+                tab == Tab.DECKS -> DecksScreen(collectionViewModel)
                 else -> CollectionScreen(
                     collectionViewModel,
                     onAddManually = { searching = true },

@@ -91,3 +91,11 @@ data class OpenMove(
     val foil: Boolean,
     val proxy: Boolean,
 )
+
+/** Ansicht einer Deckliste vom Server (`/api/decks`), unverändert als JSON. Nur zum Ansehen. */
+@Entity(tableName = "decks")
+data class DeckRecord(
+    @PrimaryKey val id: Long,
+    val name: String,
+    val json: String,
+)

@@ -3,6 +3,7 @@ package app.cardscanner.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -40,6 +41,9 @@ interface ServerApi {
     /** Der aktuelle Stand (Inhalt von „stand“). */
     suspend fun state(): JSONObject
 
+    /** Alle Decklisten mit Zeilen, Auswertung, Offenem und Protokoll (Inhalt von „decks“). */
+    suspend fun decks(): JSONArray
+
     /** Eine Änderung. Kommt dieselbe [key] zweimal an, bucht der Server nur einmal. */
     suspend fun change(path: String, body: JSONObject, key: String): JSONObject
 }
@@ -47,6 +51,8 @@ interface ServerApi {
 class HttpServerApi(private val settings: ServerSettings) : ServerApi {
 
     override suspend fun state(): JSONObject = request("GET", "/api/stand", null, null).getJSONObject("stand")
+
+    override suspend fun decks(): JSONArray = request("GET", "/api/decks", null, null).getJSONArray("decks")
 
     override suspend fun change(path: String, body: JSONObject, key: String): JSONObject {
         // Kam keine Antwort, ist offen, ob der Server gebucht hat. Mit derselben ID ist Wiederholen sicher.
