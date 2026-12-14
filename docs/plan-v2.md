@@ -4,7 +4,7 @@ Umfang: siehe `CLAUDE.md`, Abschnitt „v2“. Entschieden am 14.12.2026: **Deck
 
 **Grundregel wie in v1:** Der Server rechnet, die App zeigt an. Was der Server schon für Claude auswertet (fehlende Karten, Hinweise, Farbquellen), rechnet die App nicht nach. Alles ist offline lesbar aus der lokalen Kopie.
 
-## Phase 6: Decks
+## Phase 6: Decks (abgeschlossen 14.12.2026)
 
 **6a Server**
 - `GET /api/decks` liefert alle Decklisten mit allem, was die App anzeigt: Zeilen mit Kartendaten (Kosten, Typ, Haupttyp, Manawert, Farbidentität, Bild), Notizen, Hinweise, fehlende und überzählige Karten, geplante Tausche, offene Umsteck-Einträge, Auswertung (wie `auswertung`) und die letzten 100 Einträge des Protokolls.
@@ -17,6 +17,8 @@ Umfang: siehe `CLAUDE.md`, Abschnitt „v2“. Entschieden am 14.12.2026: **Deck
 - Room-Version 4: Decks werden als JSON je Deck gespeichert, nicht in Tabellen zerlegt. Die App fragt sie nur als Ganzes ab.
 
 **Fertig, wenn** alle sechs Decks auf dem Pixel mit denselben Zahlen erscheinen, die Claude über `deckliste_lesen` und `auswertung` bekommt, auch im Flugmodus.
+
+**Ergebnis (14.12.2026):** Server 0.7.0 live. Auf dem Pixel stimmen bei allen sechs Decks Karten, Lands, Nichtlands und Ø-Manawert mit `auswertung` überein, bei aang zusätzlich Manakurve, Kartentypen, Farben und Kategorien, bei eriette die Hinweise. Im Flugmodus sind alle Decks mit Bildern lesbar. Nachgebessert: Markdown-Tabellen in den Notizen (bis 3 Spalten als Raster, breiter als „Spalte: Wert“), Hybridkosten als „(W/B)“. Die Farben der Manakurve stehen fest je Haupttyp.
 
 ## Phase 7: Sammlung
 

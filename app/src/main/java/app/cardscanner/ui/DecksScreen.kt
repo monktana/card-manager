@@ -189,7 +189,7 @@ internal val TYPE_LABELS = linkedMapOf(
     "Artifact" to "Artefakte",
     "Enchantment" to "Verzauberungen",
     "Other" to "Sonstige",
-    "Land" to "Länder",
+    "Land" to "Lands",
 )
 
 @Composable
@@ -239,8 +239,11 @@ private fun LazyListScope.lineGroup(title: String, lines: List<DeckLine>) {
     }
 }
 
-/** „{2}{G}{G}“ → „2GG“, Seiten getrennt mit „//“. */
-private fun cost(raw: String) = raw.replace("{", "").replace("}", "")
+/** „{2}{G}{G}“ → „2GG“, Hybrid „{W/B}“ → „(W/B)“, Seiten getrennt mit „//“. */
+private fun cost(raw: String) = Regex("\\{([^}]*)\\}").replace(raw) { m ->
+    val symbol = m.groupValues[1]
+    if ("/" in symbol) "($symbol)" else symbol
+}
 
 // --- Auswertung ---
 
@@ -300,7 +303,7 @@ private fun DeckAnalysisView(deck: Deck) {
         Heading("Kategorien")
         a.categories.forEach { (name, n) -> CountRow(name, n) }
         Spacer(Modifier.height(16.dp))
-        a.notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.padding(bottom = 4.dp)) }
+        a.notes.forEach { Text(it.replace("lands_ohne_eigenes_mana", "„Lands ohne eigenes Mana“"), style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.padding(bottom = 4.dp)) }
     }
 }
 
@@ -468,8 +471,16 @@ private fun Notes(text: String) {
         return
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        text.lines().forEach { raw ->
-            val line = raw.trimEnd()
+        val all = text.lines()
+        var i = 0
+        while (i < all.size) {
+            if (all[i].trimStart().startsWith("|")) {
+                val start = i
+                while (i < all.size && all[i].trimStart().startsWith("|")) i++
+                MarkdownTable(all.subList(start, i))
+                continue
+            }
+            val line = all[i++].trimEnd()
             val heading = Regex("^(#{1,6})\\s+(.*)").find(line)
             val bullet = Regex("^(\\s*)[-*+]\\s+(.*)").find(line)
             val numbered = Regex("^(\\s*)(\\d+[.)])\\s+(.*)").find(line)
@@ -491,6 +502,53 @@ private fun Notes(text: String) {
                 bullet != null -> ListLine("•", bullet.groupValues[1].length, bullet.groupValues[2])
                 numbered != null -> ListLine(numbered.groupValues[2], numbered.groupValues[1].length, numbered.groupValues[3])
                 else -> Text(inline(line), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+/** Zeile einer Markdown-Tabelle in Zellen zerlegen. */
+private fun cells(line: String) = line.trim().removePrefix("|").removeSuffix("|").split("|").map { it.trim() }
+
+/** Bis 3 Spalten als Raster, breitere Tabellen je Zeile als „Spalte: Wert“, weil das Handy schmal ist. */
+@Composable
+private fun MarkdownTable(lines: List<String>) {
+    val rows = lines.map(::cells).filterNot { row -> row.all { it.matches(Regex(":?-{2,}:?")) } }
+    if (rows.isEmpty()) return
+    val header = rows.first()
+    val body = rows.drop(1)
+    Column(Modifier.padding(vertical = 4.dp)) {
+        if (header.size <= 3) {
+            (listOf(header) + body).forEachIndexed { index, row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                    row.forEach { cell ->
+                        Text(
+                            inline(cell),
+                            Modifier.weight(1f).padding(end = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (index == 0) FontWeight.Bold else null,
+                        )
+                    }
+                }
+                if (index == 0) HorizontalDivider()
+            }
+        } else {
+            body.forEach { row ->
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    row.forEachIndexed { c, cell ->
+                        Text(
+                            buildAnnotatedString {
+                                header.getOrNull(c)?.takeIf { it.isNotEmpty() }?.let {
+                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("$it: ") }
+                                }
+                                append(inline(cell))
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(bottom = 2.dp),
+                        )
+                    }
+                }
+                HorizontalDivider()
             }
         }
     }
