@@ -101,7 +101,11 @@ class CollectionViewModel(
     /** Meldung über der Liste, z. B. nach Export oder Verschieben. */
     val notice = MutableStateFlow<String?>(null)
 
-    fun refresh() = act(onError = { notice.value = it }) { repository.refresh() }
+    fun refresh() = act(onError = { notice.value = it }) {
+        repository.refresh()
+        // Eine Fehlermeldung vom vorigen Versuch ist jetzt überholt.
+        notice.value = null
+    }
 
     fun save(
         item: EntryWithLocation,

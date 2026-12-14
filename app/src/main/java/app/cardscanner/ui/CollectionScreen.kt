@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
@@ -38,6 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +75,9 @@ fun CollectionScreen(
     val query by viewModel.query.collectAsState()
     var filtering by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(emptySet<String>()) }
+    val listState = rememberLazyListState()
+    // Neue Sortierung oder neue Treffer: von oben anfangen, statt am bisher sichtbaren Eintrag zu bleiben.
+    LaunchedEffect(sort, descending, filter, query, grouped) { listState.scrollToItem(0) }
     var editing by remember { mutableStateOf<EntryWithLocation?>(null) }
     val selected by viewModel.selected.collectAsState()
     val selecting = selected.isNotEmpty()
@@ -152,7 +157,7 @@ fun CollectionScreen(
                 )
                 HorizontalDivider()
             }
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 if (grouped) {
                     groups.forEach { group ->
                         val open = group.key in expanded || selecting

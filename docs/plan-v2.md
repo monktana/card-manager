@@ -20,7 +20,7 @@ Umfang: siehe `CLAUDE.md`, Abschnitt „v2“. Entschieden am 14.12.2026: **Deck
 
 **Ergebnis (14.12.2026):** Server 0.7.0 live. Auf dem Pixel stimmen bei allen sechs Decks Karten, Lands, Nichtlands und Ø-Manawert mit `auswertung` überein, bei aang zusätzlich Manakurve, Kartentypen, Farben und Kategorien, bei eriette die Hinweise. Im Flugmodus sind alle Decks mit Bildern lesbar. Nachgebessert: Markdown-Tabellen in den Notizen (bis 3 Spalten als Raster, breiter als „Spalte: Wert“), Hybridkosten als „(W/B)“. Die Farben der Manakurve stehen fest je Haupttyp.
 
-## Phase 7: Sammlung
+## Phase 7: Sammlung (abgeschlossen 14.12.2026)
 
 **7a Server**
 - Stand je Eintrag um Seltenheit und EUR-Preis erweitert. Preis deutscher Drucke vom englischen Druck mit gleichem Set und gleicher Nummer. Fehlt die passende Ausführung (Foil oder nicht), gilt die andere. Proxies haben keinen Preis.
@@ -32,6 +32,8 @@ Umfang: siehe `CLAUDE.md`, Abschnitt „v2“. Entschieden am 14.12.2026: **Deck
 - Wert der gefilterten Karten ohne Proxies in der Summenzeile, Deckwert in Kachel und Detail.
 
 **Fertig, wenn** die Summe aller Preise auf dem Pixel zur Probe auf dem Server passt und die Filter auf echten Daten sinnvolle Treffer liefern.
+
+**Ergebnis (14.12.2026):** Server 0.8.0 live. Auf dem Pixel haben alle 1.327 echten Einträge einen Preis (auch alle 539 deutschen), die 28 Proxy-Einträge keinen. Sammlungswert 1.277,17 €, Deckwerte und die fünf teuersten Karten wie in der App-Datenbank. Filterprobe (Mythic, Creature, Weiß): 16 Karten, 14 verschiedene, 51,70 €, wie per SQL. Nachgebessert: Die Liste springt nach neuer Sortierung oder neuen Filtern nach oben; eine Fehlermeldung verschwindet nach erfolgreichem Neuladen.
 
 ## Phase 8: Kartendetail
 
