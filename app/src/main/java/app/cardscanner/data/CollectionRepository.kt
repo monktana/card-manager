@@ -42,6 +42,7 @@ class CollectionRepository(
     val locations: Flow<List<StorageLocation>> = dao.observeLocations()
     val locationStats: Flow<List<LocationStats>> = dao.observeLocationStats()
     val moves: Flow<List<OpenMove>> = dao.observeMoves()
+    val cards: Flow<List<CardInfo>> = dao.observeCards()
     val decks: Flow<List<Deck>> = dao.observeDecks().map { records -> records.mapNotNull { Deck.parseOrNull(it.json) } }
 
     private val _status = MutableStateFlow(SyncStatus(pending = outbox.all()))
@@ -52,6 +53,7 @@ class CollectionRepository(
         flush()
         try {
             apply(server.state())
+            loadCards()
             loadDecks()
         } catch (e: ServerException) {
             _status.update { it.copy(problem = e.message) }
@@ -82,7 +84,7 @@ class CollectionRepository(
         }
         _status.update { it.copy(pending = outbox.all(), problem = problem ?: it.problem) }
         // Scans in ein gebautes Deck ändern die Deckliste mit.
-        if (sent) reloadDecks()
+        if (sent) reloadAfterChange()
     }
 
     /** Eine abgelehnte Sitzung noch einmal senden (z. B. nach einem Fix am Server). */
@@ -172,7 +174,7 @@ class CollectionRepository(
     private suspend fun change(path: String, body: JSONObject): JSONObject {
         val response = server.change(path, body, newKey())
         apply(response.optJSONObject("stand") ?: throw ServerException("Antwort ohne Stand."))
-        reloadDecks()
+        reloadAfterChange()
         return response.optJSONObject("ergebnis") ?: JSONObject()
     }
 
@@ -194,12 +196,31 @@ class CollectionRepository(
         }
     }
 
-    /** Nach einer Änderung: Die ist schon gebucht, ein Fehler hier wird nur gemeldet. */
-    private suspend fun reloadDecks() {
+    /** Holt die Kartendaten zur Sammlung und ersetzt die lokale Kopie. */
+    private suspend fun loadCards() {
+        val array = server.cards()
+        val cards = try {
+            (0 until array.length()).map { Snapshot.card(array.getJSONObject(it)) }
+        } catch (e: JSONException) {
+            throw ServerException("Unerwartete Antwort vom Server: ${e.message}")
+        }
+        db.withTransaction {
+            dao.deleteAllCards()
+            dao.insertCards(cards)
+        }
+    }
+
+    /**
+     * Nach einer Änderung: Die ist schon gebucht, ein Fehler hier wird nur gemeldet. Kartendaten nur, wenn eine
+     * neue Karte dazugekommen ist; sie ändern sich sonst nur mit den Scryfall-Daten.
+     */
+    private suspend fun reloadAfterChange() {
         try {
+            val known = dao.cardIds().toSet()
+            if (dao.allEntries().any { it.oracleId != null && it.oracleId !in known }) loadCards()
             loadDecks()
         } catch (e: ServerException) {
-            _status.update { it.copy(problem = "Decks nicht aktualisiert: ${e.message}") }
+            _status.update { it.copy(problem = "Decks oder Kartendaten nicht aktualisiert: ${e.message}") }
         }
     }
 

@@ -33,6 +33,8 @@ data class Snapshot(
                     quantity = it.getInt("anzahl"),
                     addedAt = added,
                     updatedAt = added,
+                    rarity = it.optStringOrNull("seltenheit"),
+                    price = if (it.isNull("preis")) null else it.optDouble("preis").takeUnless(Double::isNaN),
                 )
             }
             val moves = stand.getJSONArray("umstecken").objects().map {
@@ -50,6 +52,21 @@ data class Snapshot(
             }
             return Snapshot(locations, entries, moves)
         }
+
+        /** Eine Karte aus `/api/karten`. */
+        fun card(json: JSONObject) = CardInfo(
+            oracleId = json.getString("oracle_id"),
+            name = json.getString("name"),
+            nameDe = json.optStringOrNull("name_de"),
+            cost = json.optString("kosten"),
+            type = json.optString("typ"),
+            manaValue = json.optInt("manawert"),
+            colors = json.optString("farben", "C"),
+            colorIdentity = json.optString("farbidentitaet", "C"),
+            mainType = json.optString("haupttyp", "Other"),
+            text = json.optString("text"),
+            textDe = json.optStringOrNull("text_de"),
+        )
 
         fun kindOf(art: String) = if (art == "deck") LocationKind.DECK else LocationKind.BULK
 

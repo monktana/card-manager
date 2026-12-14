@@ -41,6 +41,9 @@ interface ServerApi {
     /** Der aktuelle Stand (Inhalt von „stand“). */
     suspend fun state(): JSONObject
 
+    /** Kartendaten zu allen Karten der Sammlung (Inhalt von „karten“). */
+    suspend fun cards(): JSONArray
+
     /** Alle Decklisten mit Zeilen, Auswertung, Offenem und Protokoll (Inhalt von „decks“). */
     suspend fun decks(): JSONArray
 
@@ -51,6 +54,8 @@ interface ServerApi {
 class HttpServerApi(private val settings: ServerSettings) : ServerApi {
 
     override suspend fun state(): JSONObject = request("GET", "/api/stand", null, null).getJSONObject("stand")
+
+    override suspend fun cards(): JSONArray = request("GET", "/api/karten", null, null).getJSONArray("karten")
 
     override suspend fun decks(): JSONArray = request("GET", "/api/decks", null, null).getJSONArray("decks")
 

@@ -62,13 +62,14 @@ import java.util.Locale
 @Composable
 fun DecksScreen(viewModel: CollectionViewModel) {
     val decks by viewModel.decks.collectAsState()
+    val values by viewModel.valueByLocation.collectAsState()
     val notice by viewModel.notice.collectAsState()
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val deck = decks.find { it.id == selected }
     if (deck != null) {
         BackHandler { selected = null }
-        DeckDetail(deck, onBack = { selected = null })
+        DeckDetail(deck, deck.locationId?.let { values[it] }, onBack = { selected = null })
         return
     }
 
@@ -97,14 +98,14 @@ fun DecksScreen(viewModel: CollectionViewModel) {
                 item(key = "titel-$title", span = { GridItemSpan(maxLineSpan) }) {
                     Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
                 }
-                items(group, key = { it.id }) { DeckTile(it, onClick = { selected = it.id }) }
+                items(group, key = { it.id }) { DeckTile(it, it.locationId?.let { id -> values[id] }, onClick = { selected = it.id }) }
             }
         }
     }
 }
 
 @Composable
-private fun DeckTile(deck: Deck, onClick: () -> Unit) {
+private fun DeckTile(deck: Deck, value: Double?, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(10.dp)) {
             val commanders = deck.commanders
@@ -125,10 +126,14 @@ private fun DeckTile(deck: Deck, onClick: () -> Unit) {
                 commanders.joinToString(" + ") { it.name }.ifEmpty { "kein Commander" },
                 style = MaterialTheme.typography.bodySmall, color = Color.Gray, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                "${deck.cardCount}/100",
-                color = if (deck.cardCount == 100) Color.Unspecified else MaterialTheme.colorScheme.error,
-            )
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    "${deck.cardCount}/100",
+                    color = if (deck.cardCount == 100) Color.Unspecified else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f),
+                )
+                value?.let { Text(euro(it), style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+            }
             val toMove = deck.missing.sumOf { it.toMove }
             val status = listOfNotNull(
                 "${deck.toBuy} zu beschaffen".takeIf { deck.toBuy > 0 },
@@ -145,7 +150,7 @@ private fun DeckTile(deck: Deck, onClick: () -> Unit) {
 private enum class DeckTab(val label: String) { LIST("Liste"), ANALYSIS("Auswertung"), OPEN("Offen"), NOTES("Notizen"), LOG("Protokoll") }
 
 @Composable
-private fun DeckDetail(deck: Deck, onBack: () -> Unit) {
+private fun DeckDetail(deck: Deck, value: Double?, onBack: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(DeckTab.LIST) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -153,7 +158,11 @@ private fun DeckDetail(deck: Deck, onBack: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(deck.name, style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "${if (deck.built) "Gebautes Deck" else "Deckidee"} · ${deck.cardCount}/100",
+                    listOfNotNull(
+                        if (deck.built) "Gebautes Deck" else "Deckidee",
+                        "${deck.cardCount}/100",
+                        value?.let { "Wert ${euro(it)} ohne Proxies" },
+                    ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = Color.Gray,
                 )
             }

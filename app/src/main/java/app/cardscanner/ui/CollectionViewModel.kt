@@ -3,18 +3,26 @@ package app.cardscanner.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.cardscanner.ScryfallClient
+import app.cardscanner.data.CardGroup
 import app.cardscanner.data.CollectionExport
+import app.cardscanner.data.CollectionFilter
+import app.cardscanner.data.CollectionItem
+import app.cardscanner.data.CollectionQuery
+import app.cardscanner.data.SortOrder
 import app.cardscanner.data.CollectionRepository
 import app.cardscanner.data.EntryWithLocation
 import app.cardscanner.data.LocationKind
 import app.cardscanner.data.ScanUpload
 import app.cardscanner.data.StorageLocation
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,11 +36,50 @@ class CollectionViewModel(
     private val scryfall: ScryfallClient,
 ) : ViewModel() {
 
+    /** Schnellsuche über der Liste; die übrigen Filter stehen in [filter]. */
     val query = MutableStateFlow("")
+    val filter = MutableStateFlow(CollectionFilter())
+    val sort = MutableStateFlow(SortOrder.NAME)
+    val descending = MutableStateFlow(false)
+    /** Nach Karte gruppiert (true) oder einzelne Einträge. */
+    val grouped = MutableStateFlow(true)
 
-    val entries: StateFlow<List<EntryWithLocation>> =
-        combine(repository.entries, query) { all, q -> all.filter { it.matches(q) } }
+    private val allItems: Flow<List<CollectionItem>> =
+        combine(repository.entries, repository.cards) { entries, cards ->
+            CollectionQuery.items(entries, cards.associateBy { it.oracleId })
+        }.flowOn(Dispatchers.Default)
+
+    /** Gefiltert und sortiert. */
+    val items: StateFlow<List<CollectionItem>> =
+        combine(allItems, query, filter, sort, descending) { all, q, f, order, desc ->
+            val active = f.copy(text = q)
+            CollectionQuery.sortEntries(all.filter(active::matches), order, desc)
+        }.flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val groups: StateFlow<List<CardGroup>> =
+        combine(items, sort, descending) { list, order, desc -> CollectionQuery.groups(list, order, desc) }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Gefilterte Einträge mit Lagerort, für Auswahl, Verschieben und Löschen. */
+    val entries: StateFlow<List<EntryWithLocation>> =
+        items.map { list -> list.map { EntryWithLocation(it.entry, it.location) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Wert je Lagerort ohne Proxies, für die Decks. */
+    val valueByLocation: StateFlow<Map<Long, Double>> =
+        allItems.map { all -> all.filter { it.entry.locationId != null }.groupBy { it.entry.locationId!! }.mapValues { (_, l) -> l.sumOf { it.value } } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun sortBy(order: SortOrder) {
+        if (sort.value == order) {
+            descending.value = !descending.value
+        } else {
+            sort.value = order
+            descending.value = order.descendingByDefault
+        }
+    }
 
     val locations = repository.locations
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -215,12 +262,4 @@ class CollectionViewModel(
         }
     }
 
-    private fun EntryWithLocation.matches(q: String): Boolean {
-        if (q.isBlank()) return true
-        val e = entry
-        return q.trim().split(Regex("\\s+")).all { word ->
-            listOfNotNull(e.name, e.printedName, e.setCode, e.setName, location?.name)
-                .any { it.contains(word, ignoreCase = true) }
-        }
-    }
 }

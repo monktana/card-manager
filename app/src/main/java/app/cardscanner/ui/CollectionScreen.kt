@@ -22,6 +22,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -44,7 +49,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.cardscanner.data.CardGroup
+import app.cardscanner.data.CollectionItem
 import app.cardscanner.data.EntryWithLocation
+import app.cardscanner.data.SortOrder
 import app.cardscanner.data.StorageLocation
 
 @Composable
@@ -55,8 +63,16 @@ fun CollectionScreen(
     onConnect: () -> Unit,
 ) {
     val entries by viewModel.entries.collectAsState()
+    val items by viewModel.items.collectAsState()
+    val groups by viewModel.groups.collectAsState()
+    val grouped by viewModel.grouped.collectAsState()
+    val filter by viewModel.filter.collectAsState()
+    val sort by viewModel.sort.collectAsState()
+    val descending by viewModel.descending.collectAsState()
     val locations by viewModel.locations.collectAsState()
     val query by viewModel.query.collectAsState()
+    var filtering by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(emptySet<String>()) }
     var editing by remember { mutableStateOf<EntryWithLocation?>(null) }
     val selected by viewModel.selected.collectAsState()
     val selecting = selected.isNotEmpty()
@@ -86,6 +102,15 @@ fun CollectionScreen(
                     )
                     CollectionMenu(viewModel, onManageLocations, onConnect)
                 }
+                ViewControls(
+                    grouped = grouped,
+                    onGrouped = { viewModel.grouped.value = it },
+                    sort = sort,
+                    descending = descending,
+                    onSort = viewModel::sortBy,
+                    activeFilters = filter.activeCount,
+                    onFilter = { filtering = true },
+                )
             }
             SyncLine(viewModel)
             val notice by viewModel.notice.collectAsState()
@@ -97,27 +122,48 @@ fun CollectionScreen(
                 )
             }
             Text(
-                "${entries.sumOf { it.entry.quantity }} Karten · ${entries.size} Einträge",
+                listOfNotNull(
+                    "${items.sumOf { it.entry.quantity }} Karten",
+                    "${groups.size} verschiedene".takeIf { grouped },
+                    "${items.size} Einträge",
+                    "Wert ${euro(items.sumOf { it.value })}",
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
-            if (entries.isEmpty()) {
+            if (items.isEmpty()) {
                 Text(
-                    if (query.isBlank()) "Die Sammlung ist leer. Scanne Karten oder füge sie über + hinzu." else "Keine Treffer.",
+                    if (query.isBlank() && filter.activeCount == 0) "Die Sammlung ist leer. Scanne Karten oder füge sie über + hinzu."
+                    else "Keine Treffer.",
                     modifier = Modifier.padding(24.dp),
                 )
             }
+            @Composable
+            fun Entry(item: CollectionItem, indent: Boolean) {
+                val id = item.entry.id
+                val withLocation = EntryWithLocation(item.entry, item.location)
+                EntryRow(
+                    item = item,
+                    indent = indent,
+                    selecting = selecting,
+                    selected = id in selected,
+                    onClick = { if (selecting) viewModel.toggleSelected(id) else editing = withLocation },
+                    onLongClick = { viewModel.toggleSelected(id) },
+                )
+                HorizontalDivider()
+            }
             LazyColumn(Modifier.fillMaxSize()) {
-                items(entries, key = { it.entry.id }) { item ->
-                    val id = item.entry.id
-                    EntryRow(
-                        item = item,
-                        selecting = selecting,
-                        selected = id in selected,
-                        onClick = { if (selecting) viewModel.toggleSelected(id) else editing = item },
-                        onLongClick = { viewModel.toggleSelected(id) },
-                    )
-                    HorizontalDivider()
+                if (grouped) {
+                    groups.forEach { group ->
+                        val open = group.key in expanded || selecting
+                        item(key = "karte-${group.key}") {
+                            GroupRow(group, open) { expanded = if (group.key in expanded) expanded - group.key else expanded + group.key }
+                            HorizontalDivider()
+                        }
+                        if (open) items(group.items, key = { it.entry.id }) { Entry(it, indent = true) }
+                    }
+                } else {
+                    items(items, key = { it.entry.id }) { Entry(it, indent = false) }
                 }
             }
         }
@@ -127,6 +173,10 @@ fun CollectionScreen(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             ) { Icon(Icons.Filled.Add, contentDescription = "Karte suchen und hinzufügen") }
         }
+    }
+
+    if (filtering) {
+        CollectionFilterSheet(filter, locations, onChange = { viewModel.filter.value = it }, onDismiss = { filtering = false })
     }
 
     if (confirmDelete) {
@@ -189,10 +239,76 @@ private fun SelectionBar(count: Int, onSelectAll: () -> Unit, onDelete: () -> Un
     }
 }
 
+/** Ansicht (nach Karte oder Einträge), Sortierung und Filter. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ViewControls(
+    grouped: Boolean,
+    onGrouped: (Boolean) -> Unit,
+    sort: SortOrder,
+    descending: Boolean,
+    onSort: (SortOrder) -> Unit,
+    activeFilters: Int,
+    onFilter: () -> Unit,
+) {
+    var sorting by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+            SegmentedButton(selected = grouped, onClick = { onGrouped(true) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Karten") }
+            SegmentedButton(selected = !grouped, onClick = { onGrouped(false) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Einträge") }
+        }
+        Box {
+            TextButton(onClick = { sorting = true }) { Text("${sort.label} ${if (descending) "↓" else "↑"}") }
+            DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
+                SortOrder.entries.forEach { order ->
+                    DropdownMenuItem(
+                        text = { Text(order.label + if (order == sort) (if (descending) "  ↓" else "  ↑") else "") },
+                        onClick = { onSort(order); sorting = false },
+                    )
+                }
+            }
+        }
+        TextButton(onClick = onFilter) { Text(if (activeFilters > 0) "Filter ($activeFilters)" else "Filter") }
+    }
+}
+
+/** Eine Karte mit allen ihren Einträgen; Tippen klappt die Einträge auf. */
+@Composable
+private fun GroupRow(group: CardGroup, open: Boolean, onClick: () -> Unit) {
+    val first = group.first.entry
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CardThumb(first.imageUrl, group.name)
+        SpacerW(12.dp)
+        Column(Modifier.weight(1f)) {
+            Text(group.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            group.nameDe?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
+            Text(
+                listOfNotNull(
+                    group.card?.type,
+                    if (group.items.size == 1) "1 Eintrag" else "${group.items.size} Einträge",
+                    if (group.freeQuantity == group.quantity) "alle frei" else "${group.freeQuantity} frei",
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.Gray,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text("×${group.quantity} ${if (open) "▴" else "▾"}", style = MaterialTheme.typography.titleMedium)
+            if (group.value > 0) Text(euro(group.value), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EntryRow(
-    item: EntryWithLocation,
+    item: CollectionItem,
+    indent: Boolean,
     selecting: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
@@ -204,7 +320,7 @@ private fun EntryRow(
             .fillMaxWidth()
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f) else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(start = if (indent) 40.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selecting) {
@@ -221,13 +337,16 @@ private fun EntryRow(
                     e.lang.uppercase(),
                     "Foil".takeIf { e.foil },
                     "Proxy".takeIf { e.proxy },
-                    item.location?.label,
+                    item.location?.label ?: "ohne Lagerort",
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.Gray,
             )
         }
-        Text("×${e.quantity}", style = MaterialTheme.typography.titleMedium)
+        Column(horizontalAlignment = Alignment.End) {
+            Text("×${e.quantity}", style = MaterialTheme.typography.titleMedium)
+            e.price?.let { Text(euro(it), style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+        }
     }
 }
 
@@ -274,6 +393,9 @@ private fun SyncLine(viewModel: CollectionViewModel) {
         )
     }
 }
+
+/** „1.146,81 €“ */
+fun euro(value: Double): String = String.format(java.util.Locale.GERMANY, "%,.2f €", value)
 
 private fun timeOf(millis: Long): String =
     java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalTime()

@@ -63,6 +63,27 @@ data class CollectionEntry(
     val quantity: Int,
     val addedAt: Long,
     val updatedAt: Long,
+    /** common, uncommon, rare, mythic, … (seit Datenbankversion 5, vom Server). */
+    val rarity: String? = null,
+    /** EUR je Exemplar, passend zu Foil; deutsche Drucke mit dem Preis des englischen Drucks. */
+    val price: Double? = null,
+)
+
+/** Kartendaten unabhängig vom Druck, vom Server (`/api/karten`). Nur für Karten der Sammlung. */
+@Entity(tableName = "cards")
+data class CardInfo(
+    @PrimaryKey val oracleId: String,
+    val name: String,
+    val nameDe: String?,
+    val cost: String,
+    val type: String,
+    val manaValue: Int,
+    /** Farben aus WUBRG, „C“ für farblos. */
+    val colors: String,
+    val colorIdentity: String,
+    val mainType: String,
+    val text: String,
+    val textDe: String?,
 )
 
 /** Lagerort mit der Zahl seiner Einträge und Karten, für die Verwaltung. */

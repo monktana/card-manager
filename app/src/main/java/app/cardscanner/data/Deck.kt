@@ -10,6 +10,8 @@ data class Deck(
     val name: String,
     /** Mit einem Lagerort verknüpft; sonst eine Deckidee. */
     val built: Boolean,
+    /** Lagerort eines gebauten Decks. */
+    val locationId: Long?,
     /** Karten in Commander und Deck, ohne Kandidaten. */
     val cardCount: Int,
     val hints: List<String>,
@@ -39,6 +41,7 @@ data class Deck(
             id = json.getLong("id"),
             name = json.getString("name"),
             built = json.getBoolean("gebaut"),
+            locationId = if (json.isNull("lagerort_id")) null else json.getLong("lagerort_id"),
             cardCount = json.getInt("karten"),
             hints = json.getJSONArray("hinweise").strings(),
             notes = json.optString("notizen", ""),
