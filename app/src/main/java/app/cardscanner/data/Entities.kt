@@ -69,7 +69,7 @@ data class CollectionEntry(
     val price: Double? = null,
 )
 
-/** Kartendaten unabhängig vom Druck, vom Server (`/api/karten`). Nur für Karten der Sammlung. */
+/** Kartendaten unabhängig vom Druck, vom Server (`/api/karten`): Karten aus Sammlung und Decklisten. */
 @Entity(tableName = "cards")
 data class CardInfo(
     @PrimaryKey val oracleId: String,
@@ -84,6 +84,12 @@ data class CardInfo(
     val mainType: String,
     val text: String,
     val textDe: String?,
+    /** „3/4“, „Loyalität 4“ oder „Verteidigung 5“ (seit Datenbankversion 6). */
+    val stats: String? = null,
+    /** Bild des neuesten englischen Drucks. */
+    val image: String? = null,
+    /** Günstigster englischer Druck ohne Foil, in EUR. */
+    val priceFrom: Double? = null,
 )
 
 /** Lagerort mit der Zahl seiner Einträge und Karten, für die Verwaltung. */

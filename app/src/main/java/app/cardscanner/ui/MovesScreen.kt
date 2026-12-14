@@ -8,7 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +35,7 @@ import androidx.compose.ui.unit.dp
  * umgesteckt werden. Abgehakt wird, was physisch erledigt ist.
  */
 @Composable
-fun MovesScreen(viewModel: CollectionViewModel) {
+fun MovesScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
     val moves by viewModel.moves.collectAsState()
     val busy by viewModel.busy.collectAsState()
     val notice by viewModel.notice.collectAsState()
@@ -81,6 +85,9 @@ fun MovesScreen(viewModel: CollectionViewModel) {
                                 style = MaterialTheme.typography.bodySmall, color = Color.Gray,
                             )
                             Text("${move.source}  →  ${move.target}", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        IconButton(onClick = { onShowCard(move.card) }) {
+                            Icon(Icons.Outlined.Info, contentDescription = "Kartendetail")
                         }
                     }
                     HorizontalDivider()

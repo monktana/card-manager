@@ -109,4 +109,43 @@ class CollectionQueryTest {
         assertEquals("Dáin Eisenfuß", groups[2].nameDe)
         assertEquals("Boros Signet", CollectionQuery.groups(items, SortOrder.ADDED, true).first().name)
     }
+
+    private fun deck(name: String, built: Boolean, vararg lines: Pair<String, Section>) = Deck(
+        id = name.hashCode().toLong(), name = name, built = built, locationId = null, cardCount = 0, hints = emptyList(),
+        notes = "", surplus = emptyList(), missing = emptyList(), plannedSwaps = emptyList(), moves = emptyList(), log = emptyList(),
+        analysis = DeckAnalysis(0, 0, 0.0, emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
+        lines = lines.map { (oid, section) ->
+            DeckLine(oid, section, 1, null, oid == "bolt", oid.replaceFirstChar(Char::uppercase), "", "", 1, "R", "Instant", false, "https://example/$oid.jpg")
+        },
+    )
+
+    private val decks = listOf(
+        deck("zwerge", true, "dain" to Section.COMMANDER, "ring" to Section.DECK, "bolt" to Section.DECK),
+        deck("idee", false, "ring" to Section.CANDIDATES),
+    )
+    private val cards = listOf(boros, ring, dain, signet).associateBy { it.oracleId }
+
+    @Test
+    fun `Kartendetail mit Exemplaren und Decklisten`() {
+        val detail = CardDetail.of("ring", items, cards, decks)!!
+        assertEquals("Sol Ring", detail.name)
+        assertEquals(listOf(2L, 3L), detail.copies.map { it.entry.id })
+        assertEquals(3, detail.quantity)
+        assertEquals(1, detail.freeQuantity)
+        assertEquals(listOf("idee" to Section.CANDIDATES, "zwerge" to Section.DECK), detail.decks.map { it.deck to it.section })
+    }
+
+    @Test
+    fun `Kartendetail ueber den Namen, etwa aus der Umsteck-Liste`() {
+        assertEquals("dain", CardDetail.of("Dáin Ironfoot", items, cards, decks)!!.oracleId)
+    }
+
+    @Test
+    fun `Karte nur auf einer Deckliste und unbekannte Karte`() {
+        val bolt = CardDetail.of("bolt", items, cards, decks)!!
+        assertTrue(bolt.copies.isEmpty())
+        assertEquals("https://example/bolt.jpg", bolt.image)
+        assertTrue(bolt.decks.single().proxyPlanned)
+        assertEquals(null, CardDetail.of("Unbekannt", items, cards, decks))
+    }
 }

@@ -40,7 +40,7 @@ class MigrationTest {
 
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6)
             .build()
         try {
             val entry = db.collectionDao().observeEntries().first().single()
@@ -72,5 +72,12 @@ class MigrationTest {
         helper.createDatabase(dbName, 4).close()
         // Prüft das Schema gegen 5.json.
         helper.runMigrationsAndValidate(dbName, 5, true, AppDatabase.MIGRATION_4_5).close()
+    }
+
+    @Test
+    fun version5Nach6ErgaenztKartendaten() {
+        helper.createDatabase(dbName, 5).close()
+        // Prüft das Schema gegen 6.json.
+        helper.runMigrationsAndValidate(dbName, 6, true, AppDatabase.MIGRATION_5_6).close()
     }
 }

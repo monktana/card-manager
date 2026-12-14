@@ -66,6 +66,9 @@ data class Snapshot(
             mainType = json.optString("haupttyp", "Other"),
             text = json.optString("text"),
             textDe = json.optStringOrNull("text_de"),
+            stats = json.optStringOrNull("werte"),
+            image = json.optStringOrNull("bild"),
+            priceFrom = if (json.isNull("preis_ab")) null else json.optDouble("preis_ab").takeUnless(Double::isNaN),
         )
 
         fun kindOf(art: String) = if (art == "deck") LocationKind.DECK else LocationKind.BULK

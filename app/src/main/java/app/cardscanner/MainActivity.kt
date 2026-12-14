@@ -35,6 +35,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cardscanner.scan.ScanController
 import app.cardscanner.ui.CollectionScreen
+import app.cardscanner.ui.CardDetailScreen
 import app.cardscanner.ui.CollectionViewModel
 import app.cardscanner.ui.DecksScreen
 import app.cardscanner.ui.ConnectScreen
@@ -107,6 +108,9 @@ private fun AppRoot(
     var tab by rememberSaveable { mutableStateOf(Tab.SCAN) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var managingLocations by rememberSaveable { mutableStateOf(false) }
+    /** Offenes Kartendetail: Oracle-ID oder Name. */
+    var cardKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val showCard: (String) -> Unit = { cardKey = it }
     val moves by collectionViewModel.moves.collectAsState()
 
     Scaffold(
@@ -116,7 +120,7 @@ private fun AppRoot(
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = tab == t,
-                            onClick = { tab = t },
+                            onClick = { tab = t; cardKey = null },
                             icon = {
                                 val icon = when (t) {
                                     Tab.SCAN -> Icons.Filled.Search
@@ -144,14 +148,19 @@ private fun AppRoot(
                     onClose = { managingLocations = false },
                 )
                 tab == Tab.SCAN -> scan()
-                tab == Tab.MOVES -> MovesScreen(collectionViewModel)
-                tab == Tab.DECKS -> DecksScreen(collectionViewModel)
+                tab == Tab.MOVES -> MovesScreen(collectionViewModel, showCard)
+                tab == Tab.DECKS -> DecksScreen(collectionViewModel, showCard)
                 else -> CollectionScreen(
                     collectionViewModel,
                     onAddManually = { searching = true },
                     onManageLocations = { managingLocations = true },
                     onConnect = onConnect,
+                    onShowCard = showCard,
                 )
+            }
+            // Über dem Reiter, damit dessen Zustand (geöffnetes Deck, Scrollposition) erhalten bleibt.
+            if (!searching && !managingLocations) {
+                cardKey?.let { CardDetailScreen(it, collectionViewModel, onClose = { cardKey = null }) }
             }
         }
     }

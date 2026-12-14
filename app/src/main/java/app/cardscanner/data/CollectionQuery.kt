@@ -157,3 +157,53 @@ object CollectionQuery {
         if (na != null && nb != null && na != nb) na.compareTo(nb) else a.compareTo(b)
     }
 }
+
+/** Wo eine Karte auf einer Deckliste steht. */
+data class DeckUse(val deck: String, val built: Boolean, val section: Section, val quantity: Int, val proxyPlanned: Boolean)
+
+/** Alles zu einer Karte, unabhängig vom Druck: Daten, eigene Exemplare und Decklisten. */
+data class CardDetail(
+    val oracleId: String?,
+    val name: String,
+    val card: CardInfo?,
+    val copies: List<CollectionItem>,
+    val decks: List<DeckUse>,
+    /** Bild eines eigenen Exemplars, sonst des neuesten Drucks, sonst aus der Deckliste. */
+    val image: String?,
+) {
+    val quantity get() = copies.sumOf { it.entry.quantity }
+    val freeQuantity get() = copies.filter { it.free }.sumOf { it.entry.quantity }
+
+    companion object {
+        /**
+         * [key] ist die Oracle-ID oder, wo keine bekannt ist (Umsteck-Liste), der englische Name.
+         * Null, wenn die Karte weder in der Sammlung noch auf einer Deckliste vorkommt.
+         */
+        fun of(key: String, items: List<CollectionItem>, cards: Map<String, CardInfo>, decks: List<Deck>): CardDetail? {
+            val oracleId = when {
+                key in cards -> key
+                items.any { it.entry.oracleId == key } -> key
+                decks.any { d -> d.lines.any { it.oracleId == key } } -> key
+                else -> cards.values.find { it.name.equals(key, true) }?.oracleId
+                    ?: items.find { it.entry.name.equals(key, true) }?.entry?.oracleId
+                    ?: decks.firstNotNullOfOrNull { d -> d.lines.find { it.name.equals(key, true) }?.oracleId }
+            }
+            val copies = items.filter { if (oracleId != null) it.entry.oracleId == oracleId else it.entry.name.equals(key, true) }
+            val lines = decks.flatMap { d ->
+                d.lines.filter { if (oracleId != null) it.oracleId == oracleId else it.name.equals(key, true) }.map { d to it }
+            }
+            val card = oracleId?.let(cards::get)
+            if (card == null && copies.isEmpty() && lines.isEmpty()) return null
+            return CardDetail(
+                oracleId = oracleId,
+                name = card?.name ?: copies.firstOrNull()?.entry?.name ?: lines.firstOrNull()?.second?.name ?: key,
+                card = card,
+                copies = CollectionQuery.sortEntries(copies, SortOrder.SET, false),
+                decks = lines.map { (d, l) -> DeckUse(d.name, d.built, l.section, l.quantity, l.proxyPlanned) }
+                    .sortedWith(compareBy({ it.deck }, { it.section })),
+                image = copies.firstNotNullOfOrNull { it.entry.imageUrl } ?: card?.image
+                    ?: lines.firstNotNullOfOrNull { it.second.image },
+            )
+        }
+    }
+}

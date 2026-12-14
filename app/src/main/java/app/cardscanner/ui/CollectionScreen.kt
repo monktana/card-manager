@@ -63,6 +63,7 @@ fun CollectionScreen(
     onAddManually: () -> Unit,
     onManageLocations: () -> Unit,
     onConnect: () -> Unit,
+    onShowCard: (String) -> Unit,
 ) {
     val entries by viewModel.entries.collectAsState()
     val items by viewModel.items.collectAsState()
@@ -154,6 +155,7 @@ fun CollectionScreen(
                     selected = id in selected,
                     onClick = { if (selecting) viewModel.toggleSelected(id) else editing = withLocation },
                     onLongClick = { viewModel.toggleSelected(id) },
+                    onShowCard = { onShowCard(item.groupKey) },
                 )
                 HorizontalDivider()
             }
@@ -162,7 +164,11 @@ fun CollectionScreen(
                     groups.forEach { group ->
                         val open = group.key in expanded || selecting
                         item(key = "karte-${group.key}") {
-                            GroupRow(group, open) { expanded = if (group.key in expanded) expanded - group.key else expanded + group.key }
+                            GroupRow(
+                                group, open,
+                                onClick = { onShowCard(group.key) },
+                                onToggle = { expanded = if (group.key in expanded) expanded - group.key else expanded + group.key },
+                            )
                             HorizontalDivider()
                         }
                         if (open) items(group.items, key = { it.entry.id }) { Entry(it, indent = true) }
@@ -277,9 +283,9 @@ private fun ViewControls(
     }
 }
 
-/** Eine Karte mit allen ihren Einträgen; Tippen klappt die Einträge auf. */
+/** Eine Karte mit allen ihren Einträgen. Tippen öffnet das Kartendetail, die Anzahl rechts klappt die Einträge auf. */
 @Composable
-private fun GroupRow(group: CardGroup, open: Boolean, onClick: () -> Unit) {
+private fun GroupRow(group: CardGroup, open: Boolean, onClick: () -> Unit, onToggle: () -> Unit) {
     val first = group.first.entry
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -302,7 +308,10 @@ private fun GroupRow(group: CardGroup, open: Boolean, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Column(horizontalAlignment = Alignment.End) {
+        Column(
+            Modifier.clickable(onClick = onToggle).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
             Text("×${group.quantity} ${if (open) "▴" else "▾"}", style = MaterialTheme.typography.titleMedium)
             if (group.value > 0) Text(euro(group.value), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
         }
@@ -318,6 +327,7 @@ private fun EntryRow(
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onShowCard: () -> Unit,
 ) {
     val e = item.entry
     Row(
@@ -331,7 +341,8 @@ private fun EntryRow(
         if (selecting) {
             Checkbox(checked = selected, onCheckedChange = { onClick() })
         }
-        CardThumb(e.imageUrl, e.name)
+        // Das Bild öffnet das Kartendetail, der Rest der Zeile das Bearbeiten.
+        Box(Modifier.clickable(enabled = !selecting, onClick = onShowCard)) { CardThumb(e.imageUrl, e.name) }
         SpacerW(12.dp)
         Column(Modifier.weight(1f)) {
             Text(e.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -475,7 +486,7 @@ private fun MoveDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditEntrySheet(
+internal fun EditEntrySheet(
     item: EntryWithLocation,
     locations: List<StorageLocation>,
     viewModel: CollectionViewModel,

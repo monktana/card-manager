@@ -60,7 +60,7 @@ import java.util.Locale
 
 /** Decks und Deckideen zum Ansehen. Geändert werden Decklisten nur von Claude. */
 @Composable
-fun DecksScreen(viewModel: CollectionViewModel) {
+fun DecksScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
     val decks by viewModel.decks.collectAsState()
     val values by viewModel.valueByLocation.collectAsState()
     val notice by viewModel.notice.collectAsState()
@@ -69,7 +69,7 @@ fun DecksScreen(viewModel: CollectionViewModel) {
     val deck = decks.find { it.id == selected }
     if (deck != null) {
         BackHandler { selected = null }
-        DeckDetail(deck, deck.locationId?.let { values[it] }, onBack = { selected = null })
+        DeckDetail(deck, deck.locationId?.let { values[it] }, onBack = { selected = null }, onShowCard = onShowCard)
         return
     }
 
@@ -150,7 +150,7 @@ private fun DeckTile(deck: Deck, value: Double?, onClick: () -> Unit) {
 private enum class DeckTab(val label: String) { LIST("Liste"), ANALYSIS("Auswertung"), OPEN("Offen"), NOTES("Notizen"), LOG("Protokoll") }
 
 @Composable
-private fun DeckDetail(deck: Deck, value: Double?, onBack: () -> Unit) {
+private fun DeckDetail(deck: Deck, value: Double?, onBack: () -> Unit, onShowCard: (String) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(DeckTab.LIST) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -177,7 +177,7 @@ private fun DeckDetail(deck: Deck, value: Double?, onBack: () -> Unit) {
             }
         }
         when (tab) {
-            DeckTab.LIST -> DeckList(deck)
+            DeckTab.LIST -> DeckList(deck, onShowCard)
             DeckTab.ANALYSIS -> DeckAnalysisView(deck)
             DeckTab.OPEN -> DeckOpen(deck)
             DeckTab.NOTES -> Notes(deck.notes)
@@ -202,7 +202,7 @@ internal val TYPE_LABELS = linkedMapOf(
 )
 
 @Composable
-private fun DeckList(deck: Deck) {
+private fun DeckList(deck: Deck, onShowCard: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize()) {
         if (deck.hints.isNotEmpty()) {
             item("hinweise") {
@@ -211,15 +211,15 @@ private fun DeckList(deck: Deck) {
                 }
             }
         }
-        lineGroup("Commander", deck.lines.filter { it.section == Section.COMMANDER })
+        lineGroup("Commander", deck.lines.filter { it.section == Section.COMMANDER }, onShowCard)
         val main = deck.lines.filter { it.section == Section.DECK }
-        TYPE_LABELS.forEach { (type, label) -> lineGroup(label, main.filter { it.mainType == type }) }
-        lineGroup("Weitere", main.filter { it.mainType !in TYPE_LABELS })
-        lineGroup("Kandidaten", deck.lines.filter { it.section == Section.CANDIDATES })
+        TYPE_LABELS.forEach { (type, label) -> lineGroup(label, main.filter { it.mainType == type }, onShowCard) }
+        lineGroup("Weitere", main.filter { it.mainType !in TYPE_LABELS }, onShowCard)
+        lineGroup("Kandidaten", deck.lines.filter { it.section == Section.CANDIDATES }, onShowCard)
     }
 }
 
-private fun LazyListScope.lineGroup(title: String, lines: List<DeckLine>) {
+private fun LazyListScope.lineGroup(title: String, lines: List<DeckLine>, onShowCard: (String) -> Unit) {
     if (lines.isEmpty()) return
     item(key = "gruppe-$title") {
         Text(
@@ -229,7 +229,10 @@ private fun LazyListScope.lineGroup(title: String, lines: List<DeckLine>) {
         )
     }
     items(lines.sortedBy { it.name }, key = { "$title-${it.oracleId}" }) { line ->
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().clickable { onShowCard(line.oracleId) }.padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             CardThumb(line.image, line.name, width = 40.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -248,11 +251,7 @@ private fun LazyListScope.lineGroup(title: String, lines: List<DeckLine>) {
     }
 }
 
-/** „{2}{G}{G}“ → „2GG“, Hybrid „{W/B}“ → „(W/B)“, Seiten getrennt mit „//“. */
-private fun cost(raw: String) = Regex("\\{([^}]*)\\}").replace(raw) { m ->
-    val symbol = m.groupValues[1]
-    if ("/" in symbol) "($symbol)" else symbol
-}
+private fun cost(raw: String) = cardCost(raw)
 
 // --- Auswertung ---
 

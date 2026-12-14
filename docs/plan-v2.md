@@ -39,3 +39,9 @@ Umfang: siehe `CLAUDE.md`, Abschnitt „v2“. Entschieden am 14.12.2026: **Deck
 
 - Bild, Text EN/DE, Preis, eigene Exemplare mit Lagerort, Decklisten mit der Karte. Erreichbar aus Sammlung, Deckliste und Umsteck-Liste.
 - Bilder werden online geladen und zwischengespeichert. Ohne Netz zeigt die App den Text.
+
+**8a Server:** `/api/karten` liefert jede Karte aus Sammlung *und* Decklisten (auch noch zu beschaffende), dazu Werte (Stärke/Widerstand, Loyalität, Verteidigung), das Bild des neuesten englischen Drucks und „Preis ab“ (günstigster englischer Druck ohne Foil). Server 0.9.0.
+
+**8b App:** Room-Version 6 (Spalten `stats`, `image`, `priceFrom` in `cards`). Das Detail liegt über dem aktuellen Reiter, damit ein geöffnetes Deck erhalten bleibt. Aufruf: Sammlung nach Karte durch Tippen auf die Zeile (die Anzahl rechts klappt die Einträge auf), Einträge durch Tippen aufs Bild, Deckliste durch Tippen auf die Zeile, Umsteck-Liste über ⓘ (dort über den englischen Namen). Ein eigenes Exemplar im Detail öffnet das Bearbeiten.
+
+**Fertig, wenn** das Detail auf dem Pixel aus allen drei Stellen aufgeht, mit Text EN/DE, Preis, Exemplaren und Decklisten, und im Flugmodus der Text erscheint.

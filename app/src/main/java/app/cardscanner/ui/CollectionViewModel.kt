@@ -3,6 +3,7 @@ package app.cardscanner.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.cardscanner.ScryfallClient
+import app.cardscanner.data.CardDetail
 import app.cardscanner.data.CardGroup
 import app.cardscanner.data.CollectionExport
 import app.cardscanner.data.CollectionFilter
@@ -71,6 +72,12 @@ class CollectionViewModel(
     val valueByLocation: StateFlow<Map<Long, Double>> =
         allItems.map { all -> all.filter { it.entry.locationId != null }.groupBy { it.entry.locationId!! }.mapValues { (_, l) -> l.sumOf { it.value } } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Alles zu einer Karte; [key] ist die Oracle-ID oder der englische Name. */
+    fun detail(key: String): Flow<CardDetail?> =
+        combine(allItems, repository.cards, repository.decks) { items, cards, decks ->
+            CardDetail.of(key, items, cards.associateBy { it.oracleId }, decks)
+        }.flowOn(Dispatchers.Default)
 
     fun sortBy(order: SortOrder) {
         if (sort.value == order) {
