@@ -23,7 +23,7 @@ Umfang: siehe `CLAUDE.md`, Abschnitt „v2“. Entschieden am 14.12.2026: **Deck
 ## Phase 7: Sammlung
 
 **7a Server**
-- Stand je Eintrag um Seltenheit und EUR-Preis erweitert. Preis deutscher Drucke vom englischen Druck mit gleichem Set und gleicher Nummer. Fehlt die passende Ausführung (Foil oder nicht), gilt die andere.
+- Stand je Eintrag um Seltenheit und EUR-Preis erweitert. Preis deutscher Drucke vom englischen Druck mit gleichem Set und gleicher Nummer. Fehlt die passende Ausführung (Foil oder nicht), gilt die andere. Proxies haben keinen Preis.
 - Kartendaten (Name und Text EN/DE, Typzeile, Haupttyp, Manawert, Farben, Farbidentität) kommen über `GET /api/karten`, nicht im Stand: Der Stand kommt nach jeder Buchung zurück, die Kartendaten ändern sich nur mit Scryfall. Die App holt sie beim Aktualisieren und nach einer Buchung, wenn eine neue Karte dazugekommen ist.
 
 **7b App**

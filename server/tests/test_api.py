@@ -321,7 +321,8 @@ def test_stand_hat_preis_und_seltenheit(api):
     # Deutscher Druck ohne eigenen Preis: Preis des englischen Drucks mit gleichem Set und gleicher Nummer.
     assert by_key[("dain-de-1", False, False)]["preis"] == 2.5
     assert by_key[("boros-en-2", True, False)]["preis"] == 9.0
-    assert by_key[("ring-en-4", False, True)]["preis"] == 1.5
+    assert by_key[("ring-en-4", False, False)]["preis"] == 1.5
+    assert by_key[("ring-en-4", False, True)]["preis"] is None  # Proxy
     assert by_key[("counter-en-3", False, False)]["preis"] is None
     assert by_key[("dain-de-1", False, False)]["seltenheit"] == "rare"
 

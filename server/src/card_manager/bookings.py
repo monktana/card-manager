@@ -100,7 +100,10 @@ def snapshot(con: sqlite3.Connection) -> dict:
                 "collector_number": r["collector_number"], "lang": r["lang"], "image_url": r["image_url"],
                 "foil": bool(r["foil"]), "proxy": bool(r["proxy"]), "lagerort_id": r["location_id"],
                 "anzahl": r["quantity"], "hinzugefuegt": r["added_at"], "seltenheit": r["rarity"],
-                "preis": catalog.price(bool(r["foil"]), r["eur"], r["eur_foil"], r["en_eur"], r["en_eur_foil"]),
+                # Proxies sind keine echten Karten und haben keinen Preis.
+                "preis": None if r["proxy"] else catalog.price(
+                    bool(r["foil"]), r["eur"], r["eur_foil"], r["en_eur"], r["en_eur_foil"]
+                ),
             }
             for r in entries
         ],
