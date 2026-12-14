@@ -311,3 +311,45 @@ def test_decks_zeilen_haben_kartendaten(api):
 
 def test_decks_nur_mit_token(api):
     assert api.get("/api/decks").status_code == 401
+
+
+# --- Sammlung: Preise und Kartendaten ---
+
+
+def test_stand_hat_preis_und_seltenheit(api):
+    by_key = {(e["scryfall_id"], e["foil"], e["proxy"]): e for e in stand(api)["eintraege"]}
+    # Deutscher Druck ohne eigenen Preis: Preis des englischen Drucks mit gleichem Set und gleicher Nummer.
+    assert by_key[("dain-de-1", False, False)]["preis"] == 2.5
+    assert by_key[("boros-en-2", True, False)]["preis"] == 9.0
+    assert by_key[("ring-en-4", False, True)]["preis"] == 1.5
+    assert by_key[("counter-en-3", False, False)]["preis"] is None
+    assert by_key[("dain-de-1", False, False)]["seltenheit"] == "rare"
+
+
+def test_preis_faellt_auf_die_andere_ausfuehrung_zurueck():
+    from card_manager.catalog import price
+    assert price(False, None, 4.0, None, None) == 4.0
+    assert price(True, 1.0, None, None, None) == 1.0
+    assert price(True, None, None, 1.0, 3.0) == 3.0
+    assert price(False, None, None, None, None) is None
+
+
+def test_karten_der_sammlung(api):
+    response = api.get("/api/karten", headers={"Authorization": f"Bearer {TOKEN}"})
+    assert response.status_code == 200
+    karten = {k["oracle_id"]: k for k in response.json()["karten"]}
+    assert set(karten) == {"dain", "mountain", "ring", "boros", "counter"}
+    dain = karten["dain"]
+    assert (dain["name"], dain["name_de"], dain["text"], dain["text_de"]) == (
+        "Dáin Ironfoot", "Dáin Eisenfuß", "Draw a card.", "Ziehe eine Karte."
+    )
+    assert (dain["typ"], dain["haupttyp"], dain["manawert"], dain["farben"], dain["farbidentitaet"]) == (
+        "Legendary Creature — Dwarf Warrior", "Creature", 3, "R", "R"
+    )
+    assert karten["boros"]["farben"] == "WR"
+    assert karten["ring"]["farben"] == "C" and karten["ring"]["name_de"] is None
+    assert karten["mountain"]["haupttyp"] == "Land"
+
+
+def test_karten_nur_mit_token(api):
+    assert api.get("/api/karten").status_code == 401

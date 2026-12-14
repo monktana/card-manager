@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from card_manager import changes, queries
+from card_manager import catalog, changes, queries
 from card_manager.db import Database
 
 AUTHOR = "App"
@@ -82,10 +82,13 @@ def snapshot(con: sqlite3.Connection) -> dict:
                   COALESCE(p.printed_name, c.printed_name) AS printed_name,
                   COALESCE(p.set_code, c.set_code, '') AS set_code, COALESCE(p.set_name, c.set_name, '') AS set_name,
                   COALESCE(p.collector_number, c.collector_number, '') AS collector_number,
-                  COALESCE(p.lang, c.lang, '') AS lang, COALESCE(p.image_url, c.image_url) AS image_url
+                  COALESCE(p.lang, c.lang, '') AS lang, COALESCE(p.image_url, c.image_url) AS image_url,
+                  p.rarity, p.eur, p.eur_foil, en.eur AS en_eur, en.eur_foil AS en_eur_foil
            FROM entries e
            LEFT JOIN cards.printings p ON p.scryfall_id = e.scryfall_id
            LEFT JOIN printing_cache c ON c.scryfall_id = e.scryfall_id
+           LEFT JOIN cards.printings en ON p.lang != 'en' AND en.set_code = p.set_code
+                AND en.collector_number = p.collector_number AND en.lang = 'en'
            ORDER BY e.name, e.id"""
     ).fetchall()
     return {
@@ -96,7 +99,8 @@ def snapshot(con: sqlite3.Connection) -> dict:
                 "printed_name": r["printed_name"], "set_code": r["set_code"], "set_name": r["set_name"],
                 "collector_number": r["collector_number"], "lang": r["lang"], "image_url": r["image_url"],
                 "foil": bool(r["foil"]), "proxy": bool(r["proxy"]), "lagerort_id": r["location_id"],
-                "anzahl": r["quantity"], "hinzugefuegt": r["added_at"],
+                "anzahl": r["quantity"], "hinzugefuegt": r["added_at"], "seltenheit": r["rarity"],
+                "preis": catalog.price(bool(r["foil"]), r["eur"], r["eur_foil"], r["en_eur"], r["en_eur_foil"]),
             }
             for r in entries
         ],
