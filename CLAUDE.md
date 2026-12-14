@@ -50,7 +50,7 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/`. Seit der U
 
 **v1:** Server, Import, MCP-Werkzeuge (lesen und schreiben), App als Client, Umsteck-Liste, Mehrfach-Verschieben, neue Projektanweisungen. Der Managementchat entfällt. Decklisten ändert Claude, die App nur über den Lagerort (siehe oben).
 
-**v2 (Übersicht in der App):**
+**v2 (Übersicht in der App, abgeschlossen 14.12.2026, siehe `docs/plan-v2.md`):**
 - **Sammlung:** nach Karte gruppiert, umschaltbar auf Einträge. Filter (mit UND kombiniert): Name EN/DE, Oracle-Text, Farbe und Farbidentität (genau/enthält/höchstens), Typ und Untertyp, Manawert, Seltenheit, Set, Lagerort, frei verfügbar, Foil, Proxy, Sprache, Preis. Sortierung: Name, Manawert, Preis, zuletzt hinzugefügt, Set.
 - **Preise:** aktueller EUR-Preis, Sammlungs- und Deckwert ohne Proxies. Proxies haben keinen Preis (14.12.2026).
 - **Decks:** Übersicht mit Kacheln, Decks und Deckideen getrennt. Detail mit Liste, Auswertung, Offen, Protokoll.

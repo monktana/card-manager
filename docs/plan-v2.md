@@ -35,7 +35,7 @@ Umfang: siehe `CLAUDE.md`, Abschnitt „v2“. Entschieden am 14.12.2026: **Deck
 
 **Ergebnis (14.12.2026):** Server 0.8.0 live. Auf dem Pixel haben alle 1.327 echten Einträge einen Preis (auch alle 539 deutschen), die 28 Proxy-Einträge keinen. Sammlungswert 1.277,17 €, Deckwerte und die fünf teuersten Karten wie in der App-Datenbank. Filterprobe (Mythic, Creature, Weiß): 16 Karten, 14 verschiedene, 51,70 €, wie per SQL. Nachgebessert: Die Liste springt nach neuer Sortierung oder neuen Filtern nach oben; eine Fehlermeldung verschwindet nach erfolgreichem Neuladen.
 
-## Phase 8: Kartendetail
+## Phase 8: Kartendetail (abgeschlossen 14.12.2026)
 
 - Bild, Text EN/DE, Preis, eigene Exemplare mit Lagerort, Decklisten mit der Karte. Erreichbar aus Sammlung, Deckliste und Umsteck-Liste.
 - Bilder werden online geladen und zwischengespeichert. Ohne Netz zeigt die App den Text.
@@ -45,3 +45,7 @@ Umfang: siehe `CLAUDE.md`, Abschnitt „v2“. Entschieden am 14.12.2026: **Deck
 **8b App:** Room-Version 6 (Spalten `stats`, `image`, `priceFrom` in `cards`). Das Detail liegt über dem aktuellen Reiter, damit ein geöffnetes Deck erhalten bleibt. Aufruf: Sammlung nach Karte durch Tippen auf die Zeile (die Anzahl rechts klappt die Einträge auf), Einträge durch Tippen aufs Bild, Deckliste durch Tippen auf die Zeile, Umsteck-Liste über ⓘ (dort über den englischen Namen). Ein eigenes Exemplar im Detail öffnet das Bearbeiten.
 
 **Fertig, wenn** das Detail auf dem Pixel aus allen drei Stellen aufgeht, mit Text EN/DE, Preis, Exemplaren und Decklisten, und im Flugmodus der Text erscheint.
+
+**Ergebnis (14.12.2026):** Server 0.9.0 live. Auf dem Pixel aus der Sammlung (The Theorist: Loyalität, Text EN/DE, ab 34,84 €, drei Exemplare, der Proxy ohne Preis) und aus der Deckliste (Badgermole, zurück ins offene Deck) geprüft, im Flugmodus mit Text, Preisen, Exemplaren, Decklisten und zwischengespeicherten Bildern. Die Umsteck-Liste war leer; der Weg über den englischen Namen ist per Unit-Test abgedeckt.
+
+**v2 ist damit abgeschlossen (14.12.2026).**
