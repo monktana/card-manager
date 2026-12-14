@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.requests import Request
 from starlette.responses import Response
 
-from card_manager import bookings
+from card_manager import bookings, decks
 from card_manager.bookings import Booking, Printing, Rejected, ScanItem
 from card_manager.db import Database
 
@@ -124,6 +124,11 @@ def routes(db: Database, token: str | None) -> list[tuple[str, str, Callable[[Re
             return problem
         return _json(request, {"stand": bookings.state(db)})
 
+    async def all_decks(request: Request) -> Response:
+        if problem := _refused(request, token):
+            return problem
+        return _json(request, {"decks": decks.all_decks(db)})
+
     def scan(b: Booking, d: Scan) -> dict:
         location = (d.lagerort.art, d.lagerort.name) if d.lagerort else None
         items = [ScanItem(k.druck.printing(), k.foil, k.proxy, k.anzahl) for k in d.karten]
@@ -135,6 +140,7 @@ def routes(db: Database, token: str | None) -> list[tuple[str, str, Callable[[Re
 
     return [
         ("/api/stand", "GET", state),
+        ("/api/decks", "GET", all_decks),
         ("/api/scan", "POST", change(Scan, scan)),
         ("/api/eintrag/aendern", "POST", change(EintragAendern, entry)),
         ("/api/verschieben", "POST", change(

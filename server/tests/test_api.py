@@ -276,3 +276,38 @@ def test_antwort_bringt_den_neuen_stand(api):
     result = scan(api, [{"druck": druck(), "anzahl": 1}])
     assert result["stand"] == stand(api)
     assert json.loads(gzip.decompress(gzip.compress(b"{}"))) == {}
+
+
+# --- Decks ---
+
+
+def test_decks_wie_bei_claude(api, db, names):
+    response = api.get("/api/decks", headers={"Authorization": f"Bearer {TOKEN}"})
+    assert response.status_code == 200
+    by_name = {d["name"]: d for d in response.json()["decks"]}
+    assert set(by_name) == {d["name"] for d in queries.list_decklists(db)}
+    for name, deck in by_name.items():
+        claude = queries.read_decklist(db, name)
+        assert deck["karten"] == claude["karten"] and deck["hinweise"] == claude["hinweise"]
+        assert deck["fehlende_karten"] == claude["fehlende_karten"]
+        assert deck["ueberzaehlig_im_lagerort"] == claude["ueberzaehlig_im_lagerort"]
+        assert deck["notizen"] == claude["notizen"]
+        for section in ("commander", "deck", "kandidaten"):
+            assert sorted((z["name"], z["anzahl"]) for z in deck["zeilen"] if z["bereich"] == section) == sorted(
+                (c["name"], c["anzahl"]) for c in claude[section]
+            )
+        analysed = queries.analyse(db, names, name, [], [])
+        assert deck["auswertung"] == {k: v for k, v in analysed.items() if k != "deck"}
+        assert deck["protokoll"] == queries.changelog(db, name, 100)
+
+
+def test_decks_zeilen_haben_kartendaten(api):
+    decks = api.get("/api/decks", headers={"Authorization": f"Bearer {TOKEN}"}).json()["decks"]
+    zwerge = next(d for d in decks if d["name"] == "zwerge")
+    assert zwerge["gebaut"] and zwerge["lagerort_id"] == 1
+    line = next(z for z in zwerge["zeilen"] if z["name"] == "Mountain")
+    assert line["haupttyp"] == "Land" and line["land"] is True and line["manawert"] == 0
+
+
+def test_decks_nur_mit_token(api):
+    assert api.get("/api/decks").status_code == 401
