@@ -1,6 +1,14 @@
 package app.cardscanner.ui
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +42,7 @@ import app.cardscanner.data.EntryWithLocation
 import app.cardscanner.data.Section
 
 /**
- * Alles zu einer Karte: Bild, Text EN/DE, Preis, eigene Exemplare mit Lagerort und die Decklisten.
+ * Alles zu einer Karte: Artwork, Text EN oder DE, Preis, eigene Exemplare mit Lagerort und die Decklisten.
  * Liegt über dem aktuellen Reiter, damit dessen Zustand (z. B. ein geöffnetes Deck) erhalten bleibt.
  * Ohne Netz fehlt höchstens das Bild, der Text kommt aus der lokalen Kopie.
  */
@@ -43,15 +51,22 @@ fun CardDetailScreen(key: String, viewModel: CollectionViewModel, onClose: () ->
     val detail by remember(key) { viewModel.detail(key) }.collectAsState(initial = null)
     val locations by viewModel.locations.collectAsState()
     var editing by remember { mutableStateOf<CollectionItem?>(null) }
+    val prefs = LocalContext.current.getSharedPreferences("ansicht", Context.MODE_PRIVATE)
+    var german by remember { mutableStateOf(prefs.getBoolean("deutsch", false)) }
     BackHandler(onBack = onClose)
 
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onClose) { Text("←") }
+                val nameDe = detail?.card?.nameDe
                 Column(Modifier.weight(1f)) {
-                    Text(detail?.name ?: key, style = MaterialTheme.typography.titleLarge)
-                    detail?.card?.nameDe?.let { Text(it, color = Color.Gray) }
+                    Text((if (german) nameDe else null) ?: detail?.name ?: key, style = MaterialTheme.typography.titleLarge)
+                    (if (german) detail?.name?.takeIf { nameDe != null } else nameDe)?.let { Text(it, color = Color.Gray) }
+                }
+                LanguageMenu(german) {
+                    german = it
+                    prefs.edit().putBoolean("deutsch", it).apply()
                 }
             }
             val d = detail ?: run {
@@ -59,10 +74,11 @@ fun CardDetailScreen(key: String, viewModel: CollectionViewModel, onClose: () ->
                 return@Column
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center) {
-                    CardThumb(d.image, d.name, width = 240.dp)
-                }
-                CardText(d)
+                ArtImage(
+                    d.image, d.name,
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp).aspectRatio(ART_RATIO).clip(RoundedCornerShape(12.dp)),
+                )
+                CardText(d, german)
                 Prices(d)
                 Copies(d) { editing = it }
                 DeckUses(d)
@@ -85,8 +101,21 @@ fun CardDetailScreen(key: String, viewModel: CollectionViewModel, onClose: () ->
     }
 }
 
+/** Auswahl der Sprache für Name und Kartentext; gilt für alle Karten und bleibt gespeichert. */
 @Composable
-private fun CardText(d: CardDetail) {
+private fun LanguageMenu(german: Boolean, onChange: (Boolean) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) { Text(if (german) "Deutsch ▾" else "English ▾") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("English") }, onClick = { onChange(false); open = false })
+            DropdownMenuItem(text = { Text("Deutsch") }, onClick = { onChange(true); open = false })
+        }
+    }
+}
+
+@Composable
+private fun CardText(d: CardDetail, german: Boolean) {
     val card = d.card ?: return
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(card.type, Modifier.weight(1f), fontWeight = FontWeight.Medium)
@@ -94,10 +123,10 @@ private fun CardText(d: CardDetail) {
     }
     card.stats?.let { Text(it, color = Color.Gray) }
     DetailHeading("Text")
-    Text(card.text.ifBlank { "–" }, style = MaterialTheme.typography.bodyMedium)
-    card.textDe?.let {
-        DetailHeading("Text (deutsch)")
-        Text(it, style = MaterialTheme.typography.bodyMedium)
+    val text = if (german) card.textDe ?: card.text else card.text
+    Text(text.ifBlank { "–" }, style = MaterialTheme.typography.bodyMedium)
+    if (german && card.textDe == null && card.text.isNotBlank()) {
+        Text("Keinen deutschen Text gefunden, hier steht der englische.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
     }
 }
 
@@ -121,7 +150,7 @@ private fun Copies(d: CardDetail, onEdit: (CollectionItem) -> Unit) {
             Modifier.fillMaxWidth().clickable { onEdit(item) }.padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CardThumb(e.imageUrl, e.name, width = 36.dp)
+            CardThumb(e.imageUrl, e.name, width = 48.dp)
             SpacerW(12.dp)
             Column(Modifier.weight(1f)) {
                 Text(item.location?.label ?: "ohne Lagerort", fontWeight = FontWeight.Medium)

@@ -116,7 +116,7 @@ private fun CardRow(card: ScryfallCard, detail: String?, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CardThumb(card.imageUrl, card.name, width = 56.dp)
+        CardThumb(card.imageUrl, card.name, width = 72.dp)
         SpacerW(12.dp)
         Column {
             Text(card.printedName ?: card.name, fontWeight = FontWeight.Bold)
@@ -144,7 +144,7 @@ private fun AddSheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CardThumb(card.imageUrl, card.name, width = 80.dp)
+                CardThumb(card.imageUrl, card.name, width = 96.dp)
                 SpacerW(16.dp)
                 Column {
                     Text(card.printedName ?: card.name, style = MaterialTheme.typography.titleMedium)

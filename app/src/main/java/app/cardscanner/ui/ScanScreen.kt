@@ -319,7 +319,7 @@ private fun RecentRow(
 ) {
     val entry = scanned.card
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        CardThumb(entry.imageUrl, entry.name, width = 40.dp)
+        CardThumb(entry.imageUrl, entry.name, width = 56.dp)
         SpacerW(8.dp)
         Column(Modifier.weight(1f)) {
             Text(entry.printedName ?: entry.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -2,6 +2,12 @@ package app.cardscanner.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,8 +96,8 @@ fun DecksScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
             columns = GridCells.Adaptive(160.dp),
             modifier = Modifier.fillMaxSize(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             listOf("Decks" to built, "Deckideen" to ideas).forEach { (title, group) ->
                 if (group.isEmpty()) return@forEach
@@ -106,46 +112,83 @@ fun DecksScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
 
 @Composable
 private fun DeckTile(deck: Deck, value: Double?, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Column(Modifier.padding(10.dp)) {
-            val commanders = deck.commanders
-            // Feste Höhe, damit alle Kacheln gleich groß sind, egal wie viele Commander es gibt.
-            Row(Modifier.fillMaxWidth().height(140.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                if (commanders.isEmpty()) {
-                    CardThumb(null, "Kein Commander", width = 100.dp)
-                } else {
-                    val width = if (commanders.size > 1) 68.dp else 100.dp
-                    commanders.forEachIndexed { i, c ->
-                        if (i > 0) Spacer(Modifier.width(4.dp))
-                        CardThumb(c.image, c.name, width = width)
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(deck.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val commanders = deck.commanders
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(1.2f).clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF2A2A2A)).clickable(onClick = onClick),
+    ) {
+        // Artwork der Commander als Hintergrund, bei Partnern nebeneinander.
+        Row(Modifier.fillMaxSize()) {
+            commanders.forEach { ArtImage(it.image, it.name, Modifier.weight(1f).fillMaxHeight()) }
+        }
+        Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+            Text(
+                deck.name, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 commanders.joinToString(" + ") { it.name }.ifEmpty { "kein Commander" },
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    "${deck.cardCount}/100",
-                    color = if (deck.cardCount == 100) Color.Unspecified else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f),
+        }
+        Row(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
+                .padding(start = 10.dp, end = 8.dp, top = 16.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Column(Modifier.weight(1f)) {
+                val toMove = deck.missing.sumOf { it.toMove }
+                val status = listOfNotNull(
+                    "${deck.toBuy} zu beschaffen".takeIf { deck.toBuy > 0 },
+                    "$toMove umzustecken".takeIf { toMove > 0 },
+                    "${deck.moves.size} offen".takeIf { deck.moves.isNotEmpty() },
                 )
-                value?.let { Text(euro(it), style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+                if (status.isNotEmpty()) {
+                    Text(
+                        status.joinToString(" · "), color = Color(0xFFFFCC80), style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    "${deck.cardCount}/100", color = if (deck.cardCount == 100) Color.White else Color(0xFFFF8A80),
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                )
+                value?.let {
+                    Text(
+                        euro(it), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1, softWrap = false,
+                    )
+                }
             }
-            val toMove = deck.missing.sumOf { it.toMove }
-            val status = listOfNotNull(
-                "${deck.toBuy} zu beschaffen".takeIf { deck.toBuy > 0 },
-                "$toMove umzustecken".takeIf { toMove > 0 },
-                "${deck.moves.size} offen".takeIf { deck.moves.isNotEmpty() },
-            )
-            // Die Statuszeile hält ihren Platz auch ohne Inhalt.
-            Text(
-                status.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary,
-                minLines = 1, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            if (commanders.isNotEmpty()) ColorPips(identity(commanders))
+        }
+    }
+}
+
+/** Farbidentität aller Commander in WUBRG-Reihenfolge, „C“ für farblos. */
+private fun identity(commanders: List<DeckLine>): String {
+    val all = commanders.joinToString("") { it.colorIdentity }
+    return "WUBRG".filter { it in all }.ifEmpty { "C" }
+}
+
+private val MANA_COLORS = mapOf(
+    'W' to Color(0xFFF8F6D8), 'U' to Color(0xFFC1D7E9), 'B' to Color(0xFFBAB1AB),
+    'R' to Color(0xFFE49977), 'G' to Color(0xFFA3C095), 'C' to Color(0xFFCAC5C0),
+)
+
+@Composable
+private fun ColorPips(colors: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        colors.forEach { c ->
+            Box(
+                Modifier.size(19.dp).clip(CircleShape).background(MANA_COLORS[c] ?: Color.Gray)
+                    .border(1.dp, Color.Black.copy(alpha = 0.6f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("$c", color = Color(0xFF1A1A1A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -236,7 +279,7 @@ private fun LazyListScope.lineGroup(title: String, lines: List<DeckLine>, onShow
             Modifier.fillMaxWidth().clickable { onShowCard(line.oracleId) }.padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CardThumb(line.image, line.name, width = 40.dp)
+            CardThumb(line.image, line.name, width = 56.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text((if (line.quantity > 1) "${line.quantity}× " else "") + line.name, fontWeight = FontWeight.Medium)

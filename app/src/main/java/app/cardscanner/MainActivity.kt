@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val label: String) { SCAN("Scannen"), COLLECTION("Sammlung"), DECKS("Decks"), MOVES("Umstecken") }
+private enum class Tab(val label: String) { COLLECTION("Sammlung"), DECKS("Decks"), SCAN("Scannen"), MOVES("Umstecken") }
 
 @Composable
 private fun AppRoot(
@@ -105,7 +105,7 @@ private fun AppRoot(
     activeSessionLocationId: Long?,
     onConnect: () -> Unit,
 ) {
-    var tab by rememberSaveable { mutableStateOf(Tab.SCAN) }
+    var tab by rememberSaveable { mutableStateOf(Tab.COLLECTION) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var managingLocations by rememberSaveable { mutableStateOf(false) }
     /** Offenes Kartendetail: Oracle-ID oder Name. */

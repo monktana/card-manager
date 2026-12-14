@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,19 +42,36 @@ import app.cardscanner.data.LocationKind
 import app.cardscanner.data.StorageLocation
 import coil3.compose.AsyncImage
 
-/** Kartenbild; grauer Platzhalter beim Laden, rötlicher, wenn das Bild nicht geladen werden konnte. */
+/**
+ * Nur das Artwork einer Karte. Scryfall legt es unter demselben Pfad ab wie das Kartenbild,
+ * statt „normal“ heißt der Ordner „art_crop“.
+ */
+fun artCrop(url: String?): String? =
+    url?.replace(Regex("/(normal|large|small|png|border_crop)/"), "/art_crop/")?.replace(Regex("\\.png(\\?|$)"), ".jpg$1")
+
+/** Seitenverhältnis des Artworks (Breite zu Höhe). */
+const val ART_RATIO = 1.37f
+
+private val PLACEHOLDER = ColorPainter(Color(0xFF2A2A2A))
+
+/** Artwork als Bild; grauer Platzhalter beim Laden, rötlicher, wenn das Bild nicht geladen werden konnte. */
 @Composable
-fun CardThumb(url: String?, description: String, width: Dp = 48.dp) {
+fun ArtImage(url: String?, description: String, modifier: Modifier = Modifier) {
     AsyncImage(
-        model = url,
+        model = artCrop(url),
         contentDescription = description,
-        placeholder = ColorPainter(Color(0xFF2A2A2A)),
+        placeholder = PLACEHOLDER,
         error = ColorPainter(Color(0xFF5A2A2A)),
-        fallback = ColorPainter(Color(0xFF2A2A2A)),
-        modifier = Modifier
-            .size(width = width, height = width * 1.395f)
-            .clip(RoundedCornerShape(width / 16)),
+        fallback = PLACEHOLDER,
+        contentScale = ContentScale.Crop,
+        modifier = modifier,
     )
+}
+
+/** Kartenvorschau in Listen: nur das Artwork. */
+@Composable
+fun CardThumb(url: String?, description: String, width: Dp = 64.dp) {
+    ArtImage(url, description, Modifier.size(width = width, height = width / ART_RATIO).clip(RoundedCornerShape(6.dp)))
 }
 
 @Composable

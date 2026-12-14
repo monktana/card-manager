@@ -518,7 +518,7 @@ internal fun EditEntrySheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CardThumb(e.imageUrl, e.name, width = 80.dp)
+                CardThumb(e.imageUrl, e.name, width = 96.dp)
                 SpacerW(16.dp)
                 Column {
                     Text(e.name, style = MaterialTheme.typography.titleMedium)
