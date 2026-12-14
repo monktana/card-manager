@@ -17,30 +17,62 @@ def price(foil: bool, eur: float | None, eur_foil: float | None, en_eur: float |
     return None
 
 
-def collection_cards(db: Database) -> list[dict]:
-    """Je Karte der Sammlung: Texte EN/DE, Typen, Farben, Manawert. Ändert sich nur mit den Scryfall-Daten."""
+# Karten, die die App kennen muss: aus der Sammlung und aus allen Decklisten (auch noch zu beschaffende).
+KNOWN = "SELECT oracle_id FROM entries UNION SELECT oracle_id FROM decklist_lines"
+
+
+def known_cards(db: Database) -> list[dict]:
+    """Je Karte aus Sammlung und Decklisten: Texte EN/DE, Typen, Farben, Manawert, Werte, Bild und Preis ab.
+    Ändert sich nur mit den Scryfall-Daten und neuen Karten."""
     with db.transaction() as con:
         rows = con.execute(
-            """SELECT c.oracle_id, c.name, c.data FROM cards.cards c
-               WHERE c.oracle_id IN (SELECT oracle_id FROM entries) ORDER BY c.name"""
+            f"SELECT c.oracle_id, c.name, c.data FROM cards.cards c WHERE c.oracle_id IN ({KNOWN}) ORDER BY c.name"
         ).fetchall()
         german = _german(con)
-        return [_card(row, german.get(row["oracle_id"])) for row in rows]
+        english = _english(con)
+        return [_card(row, german.get(row["oracle_id"]), english.get(row["oracle_id"], {})) for row in rows]
 
 
 def _german(con: sqlite3.Connection) -> dict[str, sqlite3.Row]:
     """Name und Text DE je Karte: der neueste deutsche Druck, der beides hat."""
     rows = con.execute(
-        """SELECT oracle_id, printed_name, printed_text FROM cards.printings
-           WHERE lang = 'de' AND printed_name IS NOT NULL
-             AND oracle_id IN (SELECT oracle_id FROM entries)
-           ORDER BY printed_text IS NULL, released_at"""
+        f"""SELECT oracle_id, printed_name, printed_text FROM cards.printings
+            WHERE lang = 'de' AND printed_name IS NOT NULL AND oracle_id IN ({KNOWN})
+            ORDER BY printed_text IS NULL, released_at"""
     ).fetchall()
     # Spätere Zeilen gewinnen: zuerst Drucke ohne Text, dann nach Erscheinen.
     return {row["oracle_id"]: row for row in rows}
 
 
-def _card(row: sqlite3.Row, german: sqlite3.Row | None) -> dict:
+def _english(con: sqlite3.Connection) -> dict[str, dict]:
+    """Bild des neuesten englischen Drucks und der günstigste englische Preis (ohne Foil) je Karte."""
+    result: dict[str, dict] = {}
+    for row in con.execute(
+        f"""SELECT oracle_id, image_url, eur FROM cards.printings
+            WHERE lang = 'en' AND oracle_id IN ({KNOWN}) ORDER BY released_at"""
+    ):
+        item = result.setdefault(row["oracle_id"], {"bild": None, "preis_ab": None})
+        if row["image_url"]:
+            item["bild"] = row["image_url"]
+        if row["eur"] is not None and (item["preis_ab"] is None or row["eur"] < item["preis_ab"]):
+            item["preis_ab"] = row["eur"]
+    return result
+
+
+def _stats(data: dict) -> str | None:
+    """Stärke/Widerstand, Loyalität oder Verteidigung der Vorderseite."""
+    front = analysis.faces(data)[0]
+    get = lambda key: front.get(key) if front.get(key) is not None else data.get(key)  # noqa: E731
+    if get("power") is not None:
+        return f"{get('power')}/{get('toughness')}"
+    if get("loyalty") is not None:
+        return f"Loyalität {get('loyalty')}"
+    if get("defense") is not None:
+        return f"Verteidigung {get('defense')}"
+    return None
+
+
+def _card(row: sqlite3.Row, german: sqlite3.Row | None, english: dict) -> dict:
     data = json.loads(row["data"])
     colors = data.get("colors")
     if colors is None:
@@ -53,4 +85,7 @@ def _card(row: sqlite3.Row, german: sqlite3.Row | None) -> dict:
         "haupttyp": analysis.main_type(data),
         "text": queries.full_text(data),
         "text_de": german["printed_text"] if german else None,
+        "werte": _stats(data),
+        "bild": english.get("bild"),
+        "preis_ab": english.get("preis_ab"),
     }

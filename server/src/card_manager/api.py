@@ -132,7 +132,7 @@ def routes(db: Database, token: str | None) -> list[tuple[str, str, Callable[[Re
     async def cards(request: Request) -> Response:
         if problem := _refused(request, token):
             return problem
-        return _json(request, {"karten": catalog.collection_cards(db)})
+        return _json(request, {"karten": catalog.known_cards(db)})
 
     def scan(b: Booking, d: Scan) -> dict:
         location = (d.lagerort.art, d.lagerort.name) if d.lagerort else None

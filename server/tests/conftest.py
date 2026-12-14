@@ -21,7 +21,7 @@ def card(oid, name, lang="en", number="1", **extra):
 
 CARDS = [
     card("dain", "Dáin Ironfoot", mana_cost="{2}{R}", cmc=3, type_line="Legendary Creature — Dwarf Warrior",
-         colors=["R"], color_identity=["R"], oracle_text="Draw a card.", prices={"eur": "2.50"}),
+         colors=["R"], color_identity=["R"], oracle_text="Draw a card.", prices={"eur": "2.50"}, power="3", toughness="4"),
     card("dain", "Dáin Ironfoot", lang="de", printed_name="Dáin Eisenfuß", printed_text="Ziehe eine Karte."),
     card("boros", "Boros Charm", mana_cost="{R}{W}", cmc=2, type_line="Instant", colors=["R", "W"],
          color_identity=["R", "W"], number="2", prices={"eur": "1.00", "eur_foil": "9.00"}),

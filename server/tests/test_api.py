@@ -339,7 +339,12 @@ def test_karten_der_sammlung(api):
     response = api.get("/api/karten", headers={"Authorization": f"Bearer {TOKEN}"})
     assert response.status_code == 200
     karten = {k["oracle_id"]: k for k in response.json()["karten"]}
-    assert set(karten) == {"dain", "mountain", "ring", "boros", "counter"}
+    # Sammlung und alle Decklisten
+    with_decks = {"dain", "mountain", "ring", "boros", "counter"} | {
+        z["oracle_id"] for d in api.get("/api/decks", headers={"Authorization": f"Bearer {TOKEN}"}).json()["decks"]
+        for z in d["zeilen"]
+    }
+    assert set(karten) == with_decks
     dain = karten["dain"]
     assert (dain["name"], dain["name_de"], dain["text"], dain["text_de"]) == (
         "Dáin Ironfoot", "Dáin Eisenfuß", "Draw a card.", "Ziehe eine Karte."
@@ -350,6 +355,9 @@ def test_karten_der_sammlung(api):
     assert karten["boros"]["farben"] == "WR"
     assert karten["ring"]["farben"] == "C" and karten["ring"]["name_de"] is None
     assert karten["mountain"]["haupttyp"] == "Land"
+    assert (dain["preis_ab"], karten["counter"]["preis_ab"], karten["boros"]["preis_ab"]) == (2.5, None, 1.0)
+    assert dain["werte"] == "3/4" and karten["ring"]["werte"] is None
+    assert karten["fire"]["text"] == "Fire deals 2 damage.\n//\nTap target permanent."
 
 
 def test_karten_nur_mit_token(api):
