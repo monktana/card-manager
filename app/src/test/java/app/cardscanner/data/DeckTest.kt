@@ -34,7 +34,9 @@ class DeckTest {
                         "kategorien": {"ohne Kategorie": 98},
                         "farben": {"Farblos": {"farbsymbole": 0, "lands": 3, "nichtland_quellen": []},
                                    "Weiß": {"farbsymbole": 12, "lands": 14, "nichtland_quellen": ["Arcane Signet"]}},
-                        "lands_ohne_eigenes_mana": [], "mehrseitige_karten": [], "hinweise": ["Manawert: …"]},
+                        "lands_ohne_eigenes_mana": [], "mehrseitige_karten": [], "hinweise": ["Manawert: …"],
+                        "token": [{"token": "Elf Warrior", "staerke": "1/1", "farben": "G", "typ": "Token Creature — Elf Warrior",
+                                   "text": "", "karten": ["Llanowar Elves"], "bild": "https://example/elf.jpg"}]},
          "protokoll": [{"wann": "2026-12-12T10:00:00+00:00", "wer": "App", "was": "Forest rein."}]}
         """,
     ).apply {
@@ -48,6 +50,13 @@ class DeckTest {
                 .put(line("Craterhoof Behemoth", "deck", 1, 8, "Creature"))
                 .put(line("Opt", "kandidaten", 1, 1, "Instant")),
         )
+    }
+
+    @Test
+    fun `Token und Manaquellen`() {
+        val a = Deck.parse(json).analysis
+        assertEquals(listOf(DeckToken("Elf Warrior", "1/1", "G", "Token Creature — Elf Warrior", "", listOf("Llanowar Elves"), "https://example/elf.jpg")), a.tokens)
+        assertEquals(15, a.colors.first { it.name == "Weiß" }.sources)
     }
 
     @Test

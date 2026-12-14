@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.cardscanner.ScryfallClient
 import app.cardscanner.data.CardDetail
+import app.cardscanner.data.CardInfo
 import app.cardscanner.data.CardGroup
 import app.cardscanner.data.CollectionExport
 import app.cardscanner.data.CollectionFilter
@@ -49,6 +50,11 @@ class CollectionViewModel(
         combine(repository.entries, repository.cards) { entries, cards ->
             CollectionQuery.items(entries, cards.associateBy { it.oracleId })
         }.flowOn(Dispatchers.Default)
+
+    /** Kartendaten nach Oracle-ID, z. B. für die Farben in der Deck-Auswertung. */
+    val cardInfo: StateFlow<Map<String, CardInfo>> = repository.cards.map { cards -> cards.associateBy { it.oracleId } }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Ergebnis der Schnellsuche; [approximate], wenn es keine genauen Treffer gab und ähnliche Namen gezeigt werden. */
     private data class Result(val items: List<CollectionItem>, val approximate: Boolean)

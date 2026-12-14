@@ -181,7 +181,21 @@ data class DeckMove(
 
 data class LogEntry(val at: String, val author: String, val text: String)
 
-data class ColorStats(val name: String, val symbols: Int, val lands: Int, val nonlandSources: List<String>)
+data class ColorStats(val name: String, val symbols: Int, val lands: Int, val nonlandSources: List<String>) {
+    /** Wie viele Quellen dieses Mana erzeugen: Lands (mit Anzahl) und andere Karten. */
+    val sources: Int get() = lands + nonlandSources.size
+}
+
+/** Ein Token, das Karten des Decks erzeugen. [power] ist „1/1“ oder leer. */
+data class DeckToken(
+    val name: String,
+    val power: String,
+    val colors: String,
+    val type: String,
+    val text: String,
+    val cards: List<String>,
+    val image: String?,
+)
 
 /** Die Auswertung vom Server (wie das Werkzeug `auswertung` bei Claude), ohne Kandidaten. */
 data class DeckAnalysis(
@@ -189,10 +203,10 @@ data class DeckAnalysis(
     val nonlands: Int,
     val averageManaValue: Double,
     val types: List<Pair<String, Int>>,
-    val categories: List<Pair<String, Int>>,
     val colors: List<ColorStats>,
     val landsWithoutMana: List<String>,
     val notes: List<String>,
+    val tokens: List<DeckToken> = emptyList(),
 ) {
     companion object {
         fun parse(json: JSONObject) = DeckAnalysis(
@@ -200,7 +214,6 @@ data class DeckAnalysis(
             nonlands = json.getInt("nichtlands"),
             averageManaValue = json.getDouble("durchschnittlicher_manawert"),
             types = json.getJSONObject("kartentypen").counts(),
-            categories = json.getJSONObject("kategorien").counts(),
             colors = json.getJSONObject("farben").let { colors ->
                 colors.keys().asSequence().map { name ->
                     val c = colors.getJSONObject(name)
@@ -209,6 +222,20 @@ data class DeckAnalysis(
             },
             landsWithoutMana = json.optJSONArray("lands_ohne_eigenes_mana")?.strings().orEmpty(),
             notes = json.optJSONArray("hinweise")?.strings().orEmpty(),
+            tokens = json.optJSONArray("token")?.let { array ->
+                (0 until array.length()).map { i ->
+                    val t = array.getJSONObject(i)
+                    DeckToken(
+                        name = t.getString("token"),
+                        power = t.optString("staerke", ""),
+                        colors = t.optString("farben", ""),
+                        type = t.optString("typ", ""),
+                        text = t.optString("text", ""),
+                        cards = t.getJSONArray("karten").strings(),
+                        image = t.stringOrNull("bild"),
+                    )
+                }
+            }.orEmpty(),
         )
     }
 }

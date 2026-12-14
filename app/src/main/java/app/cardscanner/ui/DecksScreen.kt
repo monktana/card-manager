@@ -55,7 +55,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import app.cardscanner.data.CardInfo
 import app.cardscanner.data.Deck
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import app.cardscanner.data.DeckLine
 import app.cardscanner.data.Section
 import java.time.OffsetDateTime
@@ -74,7 +79,8 @@ fun DecksScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
     val deck = decks.find { it.id == selected }
     if (deck != null) {
         BackHandler { selected = null }
-        DeckDetail(deck, deck.locationId?.let { values[it] }, onBack = { selected = null }, onShowCard = onShowCard)
+        val cards by viewModel.cardInfo.collectAsState()
+        DeckDetail(deck, deck.locationId?.let { values[it] }, cards, onBack = { selected = null }, onShowCard = onShowCard)
         return
     }
 
@@ -183,8 +189,16 @@ private fun ColorPips(colors: String) {
 private enum class DeckTab(val label: String) { LIST("Liste"), ANALYSIS("Auswertung"), OPEN("Offen"), NOTES("Notizen"), LOG("Protokoll") }
 
 @Composable
-private fun DeckDetail(deck: Deck, value: Double?, onBack: () -> Unit, onShowCard: (String) -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(DeckTab.LIST) }
+private fun DeckDetail(
+    deck: Deck,
+    value: Double?,
+    cards: Map<String, CardInfo>,
+    onBack: () -> Unit,
+    onShowCard: (String) -> Unit,
+) {
+    // Reiter lassen sich antippen oder seitlich durchwischen.
+    val pager = rememberPagerState { DeckTab.entries.size }
+    val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←") }
@@ -200,21 +214,23 @@ private fun DeckDetail(deck: Deck, value: Double?, onBack: () -> Unit, onShowCar
                 )
             }
         }
-        PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 8.dp) {
+        PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 8.dp) {
             DeckTab.entries.forEach { t ->
                 val count = when (t) {
                     DeckTab.OPEN -> deck.missing.size + deck.surplus.size + deck.plannedSwaps.size + deck.moves.size
                     else -> 0
                 }
-                Tab(selected = tab == t, onClick = { tab = t }, text = { Text(if (count > 0) "${t.label} ($count)" else t.label) })
+                Tab(selected = pager.currentPage == t.ordinal, onClick = { scope.launch { pager.animateScrollToPage(t.ordinal) } }, text = { Text(if (count > 0) "${t.label} ($count)" else t.label) })
             }
         }
-        when (tab) {
-            DeckTab.LIST -> DeckList(deck, onShowCard)
-            DeckTab.ANALYSIS -> DeckAnalysisView(deck)
-            DeckTab.OPEN -> DeckOpen(deck)
-            DeckTab.NOTES -> Notes(deck.notes)
-            DeckTab.LOG -> DeckLog(deck)
+        HorizontalPager(pager, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
+            when (DeckTab.entries[page]) {
+                DeckTab.LIST -> DeckList(deck, onShowCard)
+                DeckTab.ANALYSIS -> DeckAnalysisView(deck, cards, value)
+                DeckTab.OPEN -> DeckOpen(deck)
+                DeckTab.NOTES -> Notes(deck.notes)
+                DeckTab.LOG -> DeckLog(deck)
+            }
         }
     }
 }
@@ -273,7 +289,6 @@ private fun LazyListScope.lineGroup(title: String, lines: List<DeckLine>, onShow
                 Text(
                     listOfNotNull(
                         line.type.ifEmpty { null },
-                        line.category,
                         "Proxy geplant".takeIf { line.proxyPlanned },
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium, color = Color.Gray, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -288,160 +303,12 @@ private fun LazyListScope.lineGroup(title: String, lines: List<DeckLine>, onShow
 // --- Auswertung ---
 
 /** Feste Farbe je Haupttyp (geprüfte Palette für dunklen Hintergrund, Reihenfolge nie verändern). */
-private val TYPE_COLORS = mapOf(
-    "Creature" to Color(0xFF338CED),
-    "Planeswalker" to Color(0xFFE76624),
-    "Battle" to Color(0xFF00A888),
-    "Instant" to Color(0xFFD28E05),
-    "Sorcery" to Color(0xFFE24D8B),
-    "Artifact" to Color(0xFF0AAC23),
-    "Enchantment" to Color(0xFF9887EF),
-    "Other" to Color(0xFFEB6263),
-)
-
-@Composable
-private fun DeckAnalysisView(deck: Deck) {
-    val a = deck.analysis
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Stat("Karten", "${a.lands + a.nonlands}")
-            Stat("Lands", "${a.lands}")
-            Stat("Nichtlands", "${a.nonlands}")
-            Stat("Ø Manawert", String.format(Locale.GERMANY, "%.2f", a.averageManaValue))
-        }
-        Heading("Manakurve (ohne Lands)")
-        ManaCurve(deck.curve)
-        Heading("Kartentypen")
-        a.types.forEach { (type, n) -> CountRow(TYPE_LABELS[type] ?: type, n) }
-        Heading("Farben")
-        Row(Modifier.fillMaxWidth()) {
-            Text("", Modifier.weight(1f))
-            Text("Symbole", Modifier.width(72.dp), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
-            Text("Lands", Modifier.width(56.dp), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
-            Text("andere", Modifier.width(56.dp), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
-        }
-        a.colors.filter { it.symbols > 0 || it.lands > 0 || it.nonlandSources.isNotEmpty() }.forEach { c ->
-            var open by rememberSaveable(c.name) { mutableStateOf(false) }
-            Column(Modifier.fillMaxWidth().clickable(enabled = c.nonlandSources.isNotEmpty()) { open = !open }.padding(vertical = 4.dp)) {
-                Row {
-                    Text(c.name, Modifier.weight(1f))
-                    Text("${c.symbols}", Modifier.width(72.dp))
-                    Text("${c.lands}", Modifier.width(56.dp))
-                    Text("${c.nonlandSources.size}" + if (c.nonlandSources.isEmpty()) "" else if (open) " ▴" else " ▾", Modifier.width(56.dp))
-                }
-                if (open) {
-                    Text(c.nonlandSources.joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
-                }
-            }
-        }
-        if (a.landsWithoutMana.isNotEmpty()) {
-            Text(
-                "Lands ohne eigenes Mana: " + a.landsWithoutMana.joinToString(", "),
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-        Heading("Kategorien")
-        a.categories.forEach { (name, n) -> CountRow(name, n) }
-        Spacer(Modifier.height(16.dp))
-        a.notes.forEach { Text(it.replace("lands_ohne_eigenes_mana", "„Lands ohne eigenes Mana“"), style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.padding(bottom = 4.dp)) }
-    }
-}
-
-@Composable
-private fun Stat(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleLarge)
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
-    }
-}
+// --- Offen ---
 
 @Composable
 private fun Heading(title: String) {
-    Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
 }
-
-@Composable
-private fun CountRow(label: String, count: Int) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        Text(label, Modifier.weight(1f))
-        Text("$count")
-    }
-}
-
-/** Gestapelte Säulen je Manawert, Segmente nach Haupttyp. Tippen zeigt die Zahlen einer Säule. */
-@Composable
-private fun ManaCurve(curve: Map<Int, Map<String, Int>>) {
-    if (curve.isEmpty()) {
-        Text("Keine Nichtlands.", color = Color.Gray)
-        return
-    }
-    val buckets = (0..7).associateWith { curve[it].orEmpty() }
-    val max = buckets.values.maxOf { it.values.sum() }.coerceAtLeast(1)
-    val chartHeight = 140.dp
-    var picked by rememberSaveable { mutableStateOf<Int?>(null) }
-    Row(Modifier.fillMaxWidth().height(chartHeight + 36.dp), verticalAlignment = Alignment.Bottom) {
-        buckets.forEach { (value, types) ->
-            val total = types.values.sum()
-            Column(
-                Modifier.weight(1f).fillMaxSize().clickable { picked = if (picked == value) null else value },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Bottom,
-            ) {
-                if (total > 0) Text("$total", style = MaterialTheme.typography.bodySmall)
-                // Von oben nach unten: umgekehrte Typ-Reihenfolge, damit Kreaturen an der Grundlinie stehen.
-                val segments = TYPE_COLORS.keys.reversed().mapNotNull { t -> types[t]?.let { t to it } } +
-                    types.filterKeys { it !in TYPE_COLORS }.toList()
-                segments.forEachIndexed { i, (type, n) ->
-                    val shape = if (i == 0) RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp) else RoundedCornerShape(0.dp)
-                    Box(
-                        Modifier
-                            .padding(horizontal = 5.dp)
-                            .padding(top = if (i == 0) 0.dp else 2.dp)
-                            .fillMaxWidth()
-                            .height((chartHeight * n / max - if (i == 0) 0.dp else 2.dp).coerceAtLeast(1.dp))
-                            .clip(shape)
-                            .background(TYPE_COLORS[type] ?: Color.Gray),
-                    )
-                }
-                HorizontalDivider(color = Color.Gray)
-                Text(
-                    if (value == 7) "7+" else "$value",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = if (picked == value) FontWeight.Bold else FontWeight.Normal,
-                )
-            }
-        }
-    }
-    // Legende: nur Typen, die vorkommen, in fester Reihenfolge.
-    val present = TYPE_COLORS.keys.filter { t -> curve.values.any { (it[t] ?: 0) > 0 } }
-    Column(Modifier.padding(top = 8.dp)) {
-        present.chunked(3).forEach { row ->
-            Row {
-                row.forEach { t ->
-                    Row(Modifier.weight(1f).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(TYPE_COLORS.getValue(t)))
-                        Spacer(Modifier.width(6.dp))
-                        Text(TYPE_LABELS[t] ?: t, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-    picked?.let { value ->
-        val types = buckets.getValue(value)
-        Text(
-            "Manawert ${if (value == 7) "7+" else value}: " +
-                if (types.isEmpty()) "keine Karten"
-                else TYPE_COLORS.keys.filter { it in types }.plus(types.keys.filter { it !in TYPE_COLORS })
-                    .joinToString(", ") { "${types.getValue(it)} ${TYPE_LABELS[it] ?: it}" },
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-    }
-}
-
-// --- Offen ---
 
 @Composable
 private fun DeckOpen(deck: Deck) {
