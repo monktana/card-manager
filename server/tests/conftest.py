@@ -54,6 +54,7 @@ def db(tmp_path):
     with db.transaction() as con:
         con.executemany("INSERT INTO locations (id, kind, name, container) VALUES (?, ?, ?, ?)", [
             (1, "deck", "zwerge", None), (2, "bulk", "Box 1", "box"), (3, "deck", "blau", None),
+            (4, "bulk", "Proxies", "box"), (5, "bulk", "Ordner 1", "ordner"),
         ])
         entry = "INSERT INTO entries (scryfall_id, oracle_id, name, foil, proxy, location_id, quantity, added_at) VALUES (?,?,?,?,?,?,?,?)"
         con.executemany(entry, [
@@ -61,8 +62,8 @@ def db(tmp_path):
             ("mountain-en-5", "mountain", "Mountain", 0, 0, 1, 4, "2026-01-01"),
             ("mountain-en-5", "mountain", "Mountain", 0, 0, 2, 3, "2026-01-01"),
             ("ring-en-4", "ring", "Sol Ring", 0, 0, 2, 1, "2026-03-01"),
-            ("ring-en-4", "ring", "Sol Ring", 0, 1, None, 2, "2026-02-01"),
-            ("boros-en-2", "boros", "Boros Charm", 1, 0, None, 1, "2026-01-01"),
+            ("ring-en-4", "ring", "Sol Ring", 0, 1, 4, 2, "2026-02-01"),
+            ("boros-en-2", "boros", "Boros Charm", 1, 0, 5, 1, "2026-01-01"),
             ("counter-en-3", "counter", "Counterspell", 0, 0, 3, 1, "2026-01-01"),
         ])
         con.executemany("INSERT INTO decklists (id, name, location_id, created_at) VALUES (?, ?, ?, 'heute')", [

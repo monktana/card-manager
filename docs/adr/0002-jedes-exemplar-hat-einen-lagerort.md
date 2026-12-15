@@ -9,5 +9,5 @@ Bisher war „ohne Lagerort“ das Standardziel für Karten aus Tausch, Inventur
 
 ## Consequences
 
-- Der Server nimmt keine neuen Einträge ohne Lagerort mehr an. Die Spalte `location_id` wird erst auf `NOT NULL` umgestellt, wenn der Altbestand einsortiert ist. Bis dahin zeigen App und MCP diese Einträge weiter als „Ohne Lagerort“.
+- Der Server nimmt keine Einträge ohne Lagerort mehr an. Seit Server 0.12.0 ist `location_id` in der Datenbank `NOT NULL`. Die Migration bricht ab, falls doch noch ein Eintrag ohne Lagerort existiert. App, Export und MCP kennen „Ohne Lagerort“ nicht mehr.
 - Ein Deck-Lagerort entsteht in der App nur zusammen mit einem Commander, damit jede Deck-Kachel ein Bild hat.

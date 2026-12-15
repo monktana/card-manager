@@ -74,7 +74,9 @@ def test_aenderung_braucht_eine_id(api):
 
 def test_stand(api):
     result = stand(api)
-    assert {(l["art"], l["name"]) for l in result["lagerorte"]} == {("deck", "zwerge"), ("bulk", "Box 1"), ("deck", "blau")}
+    assert {(l["art"], l["name"]) for l in result["lagerorte"]} == {
+        ("deck", "zwerge"), ("bulk", "Box 1"), ("deck", "blau"), ("bulk", "Proxies"), ("bulk", "Ordner 1"),
+    }
     dain = [e for e in result["eintraege"] if e["oracle_id"] == "dain"][0]
     assert (dain["printed_name"], dain["lang"], dain["lagerort_id"], dain["anzahl"]) == ("Dáin Eisenfuß", "de", 1, 1)
 
@@ -276,12 +278,12 @@ def test_lagerorte_zusammenfuehren(api, db):
 
 
 def test_behaelter(api):
-    ordner = post(api, "/api/lagerort/anlegen", art="bulk", name="Ordner 1", behaelter="ordner")["ergebnis"]["lagerort_id"]
+    ordner = post(api, "/api/lagerort/anlegen", art="bulk", name="Ordner 2", behaelter="ordner")["ergebnis"]["lagerort_id"]
     by_name = {l["name"]: l for l in stand(api)["lagerorte"]}
-    assert (by_name["Ordner 1"]["behaelter"], by_name["Box 1"]["behaelter"], by_name["zwerge"]["behaelter"]) == (
+    assert (by_name["Ordner 2"]["behaelter"], by_name["Box 1"]["behaelter"], by_name["zwerge"]["behaelter"]) == (
         "ordner", "box", None)
-    post(api, "/api/lagerort/aendern", id=ordner, art="bulk", name="Ordner 1", behaelter="box")
-    assert {l["name"]: l for l in stand(api)["lagerorte"]}["Ordner 1"]["behaelter"] == "box"
+    post(api, "/api/lagerort/aendern", id=ordner, art="bulk", name="Ordner 2", behaelter="box")
+    assert {l["name"]: l for l in stand(api)["lagerorte"]}["Ordner 2"]["behaelter"] == "box"
     post(api, "/api/lagerort/anlegen", status=400, art="bulk", name="Kiste", behaelter="kiste")
 
 
@@ -295,7 +297,7 @@ def test_lagerort_loeschen(api, db):
 
 
 def test_proxies_bleiben_fest(api, db):
-    proxies = post(api, "/api/lagerort/anlegen", art="bulk", name="Proxies")["ergebnis"]["lagerort_id"]
+    proxies = 4
     post(api, "/api/lagerort/aendern", status=409, id=proxies, art="bulk", name="Anders")
     post(api, "/api/lagerort/loeschen", status=409, id=proxies)
     post(api, "/api/lagerort/aendern", id=proxies, art="bulk", name="Proxies", behaelter="ordner")

@@ -15,8 +15,6 @@ from card_manager.db import Database
 COLUMNS = {"scryfall_id", "oracle_id", "name", "foil", "proxy", "anzahl", "art", "lagerort", "hinzugefuegt"}
 KINDS = {"": None, "Deck": "deck", "Bulk": "bulk"}
 YES_NO = {"ja": True, "nein": False}
-# Diesen Lagerort der App gibt es nicht mehr, seine Karten sind künftig ohne Lagerort.
-DROPPED_LOCATION = ("bulk", "Aus Decks")
 
 
 class InvalidFile(Exception):
@@ -31,7 +29,7 @@ class Row:
     foil: bool
     proxy: bool
     quantity: int
-    location: tuple[str, str] | None
+    location: tuple[str, str]
     added_at: str
 
 
@@ -59,12 +57,11 @@ def parse(text: str) -> list[Row]:
             raise InvalidFile(f"Zeile {number}: Anzahl „{raw['anzahl']}“ ist keine positive Zahl.")
         if not (raw["scryfall_id"] and raw["oracle_id"] and raw["name"]):
             raise InvalidFile(f"Zeile {number}: ID oder Name fehlt.")
-        if (kind is None) != (raw["lagerort"] == ""):
-            raise InvalidFile(f"Zeile {number}: Art und Lagerort passen nicht zusammen.")
-        location = (kind, raw["lagerort"]) if kind else None
+        if kind is None or raw["lagerort"] == "":
+            raise InvalidFile(f"Zeile {number}: Art oder Lagerort fehlt. Jedes Exemplar braucht einen Lagerort.")
         rows.append(Row(
             raw["scryfall_id"], raw["oracle_id"], raw["name"], foil, proxy, int(raw["anzahl"]),
-            None if location == DROPPED_LOCATION else location, raw["hinzugefuegt"],
+            (kind, raw["lagerort"]), raw["hinzugefuegt"],
         ))
     if not rows:
         raise InvalidFile("Die Datei enthält keine Karten.")
@@ -84,8 +81,11 @@ def run(db: Database, rows: list[Row]) -> Report:
             con.execute(f"DELETE FROM {table}")
 
         ids: dict[tuple[str, str], int] = {}
-        for location in sorted({row.location for row in rows if row.location}):
-            ids[location] = con.execute("INSERT INTO locations (kind, name) VALUES (?, ?)", location).lastrowid
+        for kind, name in sorted({row.location for row in rows}):
+            ids[(kind, name)] = con.execute(
+                "INSERT INTO locations (kind, name, container) VALUES (?, ?, ?)",
+                (kind, name, "box" if kind == "bulk" else None),
+            ).lastrowid
         for row in rows:
             con.execute(
                 """INSERT INTO entries (scryfall_id, oracle_id, name, foil, proxy, location_id, quantity, added_at)
@@ -93,7 +93,7 @@ def run(db: Database, rows: list[Row]) -> Report:
                    ON CONFLICT DO UPDATE SET quantity = quantity + excluded.quantity,
                                              added_at = MIN(added_at, excluded.added_at)""",
                 (row.scryfall_id, row.oracle_id, row.name, row.foil, row.proxy,
-                 ids[row.location] if row.location else None, row.quantity, row.added_at),
+                 ids[row.location], row.quantity, row.added_at),
             )
         for (kind, name), location_id in ids.items():
             if kind != "deck":
@@ -126,9 +126,9 @@ def status(db: Database) -> Report:
 def _report(con) -> Report:
     locations: Counter[str] = Counter()
     query = """SELECT l.kind, l.name, SUM(e.quantity) FROM entries e
-               LEFT JOIN locations l ON l.id = e.location_id GROUP BY e.location_id ORDER BY l.kind, l.name"""
+               JOIN locations l ON l.id = e.location_id GROUP BY e.location_id ORDER BY l.kind, l.name"""
     for kind, name, quantity in con.execute(query):
-        locations[f"{kind.capitalize()}: {name}" if kind else "Ohne Lagerort"] = quantity
+        locations[f"{kind.capitalize()}: {name}"] = quantity
     decklists = dict(con.execute(
         """SELECT d.name, COALESCE(SUM(l.quantity), 0) FROM decklists d
            LEFT JOIN decklist_lines l ON l.decklist_id = d.id AND l.section != 'kandidaten'

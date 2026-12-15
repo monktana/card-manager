@@ -13,7 +13,6 @@ from card_manager.names import CardNames, CardsMissing, fold
 
 ColorMode = Literal["genau", "enthält", "höchstens"]
 Sort = Literal["name", "manawert", "preis", "hinzugefügt", "set"]
-NO_LOCATION = "Ohne Lagerort"
 DECK_LIMIT = re.compile(r"A deck can have (?:any number of|up to (?P<up_to>\w+)) cards named")
 NUMBERS = {"seven": 7, "nine": 9}
 
@@ -35,7 +34,7 @@ class Copy:
 
     id: int
     scryfall_id: str
-    location_id: int | None
+    location_id: int
     oracle_id: str
     name: str
     quantity: int
@@ -67,8 +66,8 @@ class Copy:
         return result
 
 
-def location_label(kind: str | None, name: str | None) -> str:
-    return f"{kind.capitalize()}: {name}" if kind else NO_LOCATION
+def location_label(kind: str, name: str) -> str:
+    return f"{kind.capitalize()}: {name}"
 
 
 def display_name(con: sqlite3.Connection, decklist_id: int) -> str:

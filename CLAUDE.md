@@ -66,7 +66,7 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/`. Seit der U
 - **Commander-Zeile geschützt:** Buchungen der App nehmen nie den Commander aus der Deckliste, ein fehlendes Exemplar ist dann eine fehlende Karte.
 - **Neues App-Logo:** offene Deckbox mit drei gefächerten Karten.
 
-**Stand und offene Punkte:** `docs/plan-v3.md`. Server 0.11.0.
+**Stand und offene Punkte:** `docs/plan-v3.md`. Server 0.12.0.
 
 **Nicht geplant:** Preisverlauf, Combos, Bracket-Prüfung, Starthand-Simulation, Web-Oberfläche, Handel, mehrere Nutzer, Zustand von Karten.
 

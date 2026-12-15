@@ -48,3 +48,10 @@ Entschieden am 15.12.2026 (Grilling). Begriffe: `GLOSSARY.md` (Anzeigename, Tech
 - **Phase 11 Logo:** Deckbox gewählt, Karten mit hellem Rand, dunklem Rahmen und farbigem Bild (in Creme sahen sie aus wie Finger). Die Platzhalter im Dialog nutzen dieselben Kartenfarben.
 - **Phase 12 Doku:** CLAUDE.md, Glossar, ADR 0002, Server-README und MCP-Instruktionen angepasst. Die Projektanweisungen brauchen nichts Neues, die Regel zum Tauschziel kommt vom Server.
 - **Daten:** Commander von `dain` auf Dáin of the Ancient Halls gesetzt (15.12.2026). Danach gibt es kein gebautes Deck ohne Commander mehr.
+
+## Phase 13: „Ohne Lagerort“ abschaffen (15.12.2026)
+
+Der Nutzer hat den Altbestand einsortiert (laut `sammlung_suchen` 0 Exemplare ohne Lagerort).
+
+- **Server 0.12.0:** Migration 7 baut `entries` mit `location_id NOT NULL` neu und bricht ab, wenn noch ein Eintrag ohne Lagerort existiert. Tausch, Suche, MCP-Beschreibung und Import kennen „Ohne Lagerort“ nicht mehr; der Import lehnt Zeilen ohne Lagerort ab. 244 Tests grün.
+- **App:** Filter „ohne Lagerort“ und die Export-Gruppe `#! Ohne Lagerort` entfernt. Room bleibt bei Version 7, die Spalte bleibt dort nullable. Fehlt ein Lagerort in der lokalen Kopie, zeigt die App „Lagerort unbekannt“.

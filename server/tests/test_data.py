@@ -14,7 +14,7 @@ from card_manager.jobs import Schedule
 HEADER = "scryfall_id;oracle_id;name;druckname;set;set_name;nr;sprache;foil;proxy;anzahl;art;lagerort;bild_url;hinzugefuegt"
 
 
-def line(sid="p1", oid="o1", name="Sol Ring", foil="nein", proxy="nein", count="1", kind="", place="", at="2026-11-23"):
+def line(sid="p1", oid="o1", name="Sol Ring", foil="nein", proxy="nein", count="1", kind="Bulk", place="Box 1", at="2026-11-23"):
     return f"{sid};{oid};{name};;c21;Commander;1;en;{foil};{proxy};{count};{kind};{place};;{at}"
 
 
@@ -51,11 +51,11 @@ def test_import_zaehlt_je_lagerort(db):
     assert report.decklists == {"aang": 8}
 
 
-def test_aus_decks_wird_zu_ohne_lagerort_und_zusammengefuehrt(db):
-    report = load(db, line(kind="Bulk", place="Aus Decks", count="2", at="2026-12-01"), line(at="2026-11-01"))
-    assert report.locations == {"Ohne Lagerort": 3}
+def test_gleiche_eintraege_werden_zusammengefuehrt(db):
+    report = load(db, line(count="2", at="2026-12-01"), line(at="2026-11-01"))
+    assert report.locations == {"Bulk: Box 1": 3}
     assert query(db, "SELECT quantity, added_at FROM entries") == [(3, "2026-11-01")]
-    assert query(db, "SELECT * FROM locations") == []
+    assert query(db, "SELECT kind, name, container FROM locations") == [("bulk", "Box 1", "box")]
 
 
 def test_ein_deck_namens_aus_decks_bleibt(db):
@@ -98,7 +98,8 @@ def test_namen_mit_semikolon_und_anfuehrungszeichen(db):
 
 @pytest.mark.parametrize("bad", [
     line(count="0"), line(count="x"), line(foil="vielleicht"), line(sid=""), line(oid=""),
-    line(kind="Schrank", place="1"), line(kind="Bulk", place=""), line(place="Box 1"), "nur;drei;felder",
+    line(kind="Schrank", place="1"), line(kind="Bulk", place=""), line(kind="", place="Box 1"),
+    line(kind="", place=""), "nur;drei;felder",
 ])
 def test_fehlerhafte_datei_aendert_nichts(db, bad):
     load(db, line(count="5"))

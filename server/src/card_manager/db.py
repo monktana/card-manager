@@ -94,6 +94,21 @@ MIGRATIONS = [
     ALTER TABLE locations ADD COLUMN container TEXT CHECK (container IN ('box', 'ordner'));
     UPDATE locations SET container = 'box' WHERE kind = 'bulk';
     """,
+    # Jedes Exemplar hat einen Lagerort (ADR 0002). Liegt noch eines ohne, bricht die Migration ab.
+    """
+    CREATE TABLE entries_new (
+        id INTEGER PRIMARY KEY, scryfall_id TEXT NOT NULL, oracle_id TEXT NOT NULL, name TEXT NOT NULL,
+        foil INTEGER NOT NULL, proxy INTEGER NOT NULL, location_id INTEGER NOT NULL REFERENCES locations (id),
+        quantity INTEGER NOT NULL CHECK (quantity > 0), added_at TEXT NOT NULL
+    );
+    INSERT INTO entries_new SELECT id, scryfall_id, oracle_id, name, foil, proxy, location_id, quantity, added_at
+        FROM entries;
+    DROP TABLE entries;
+    ALTER TABLE entries_new RENAME TO entries;
+    CREATE UNIQUE INDEX entries_identity ON entries (scryfall_id, foil, proxy, location_id);
+    CREATE INDEX entries_oracle ON entries (oracle_id);
+    CREATE INDEX entries_location ON entries (location_id);
+    """,
 ]
 
 

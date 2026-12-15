@@ -147,7 +147,7 @@ class Booking:
     inventories: set[int] = field(default_factory=set)
 
     def add(
-        self, scryfall_id: str, oracle_id: str, name: str, foil: bool, proxy: bool, location_id: int | None,
+        self, scryfall_id: str, oracle_id: str, name: str, foil: bool, proxy: bool, location_id: int,
         count: int, added_at: str | None = None,
     ) -> int:
         self.con.execute(
@@ -159,7 +159,7 @@ class Booking:
         )
         self._touch(location_id, oracle_id)
         return self.con.execute(
-            "SELECT id FROM entries WHERE scryfall_id = ? AND foil = ? AND proxy = ? AND location_id IS ?",
+            "SELECT id FROM entries WHERE scryfall_id = ? AND foil = ? AND proxy = ? AND location_id = ?",
             (scryfall_id, foil, proxy, location_id),
         ).fetchone()[0]
 
@@ -170,7 +170,7 @@ class Booking:
             self.con.execute("UPDATE entries SET quantity = quantity - ? WHERE id = ?", (count, entry["id"]))
         self._touch(entry["location_id"], entry["oracle_id"])
 
-    def move(self, entry: sqlite3.Row, count: int, location_id: int | None, foil: bool, proxy: bool) -> int:
+    def move(self, entry: sqlite3.Row, count: int, location_id: int, foil: bool, proxy: bool) -> int:
         self.take(entry, count)
         return self.add(
             entry["scryfall_id"], entry["oracle_id"], entry["name"], foil, proxy, location_id, count, entry["added_at"]
@@ -207,9 +207,7 @@ class Booking:
         for location_id, oracle_ids in self.touched.items():
             follow(self.con, location_id, oracle_ids, inventory=location_id in self.inventories)
 
-    def _touch(self, location_id: int | None, oracle_id: str) -> None:
-        if location_id is None:
-            return
+    def _touch(self, location_id: int, oracle_id: str) -> None:
         kind = self.con.execute("SELECT kind FROM locations WHERE id = ?", (location_id,)).fetchone()
         if kind and kind[0] == "deck":
             self.touched.setdefault(location_id, set()).add(oracle_id)

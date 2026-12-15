@@ -1,7 +1,7 @@
 """Alle Änderungen an Decklisten. Jede Funktion ist eine Transaktion: alles oder nichts.
 
 Bei einem gebauten Deck ändert ein Tausch Deckliste und Lagerort gemeinsam. Exemplare kommen nur
-aus Bulk (oder aus Altbestand ohne Lagerort), nie aus einem anderen Deck. Was hinausgeht, kommt in den Bulk,
+aus Bulk, nie aus einem anderen Deck. Was hinausgeht, kommt in den Bulk,
 aus dem die neue Karte kommt, ein Proxy nach Proxies, sonst in das genannte Ziel.
 """
 
@@ -266,8 +266,8 @@ def _pick_free(con: sqlite3.Connection, cards: _Cards, wish: Swap) -> list[tuple
         return _allocate(chosen, wish.quantity, cards.in_name)
     real = [copy for copy in free if not copy.proxy]
     if sum(copy.quantity for copy in real) >= wish.quantity:
-        # Was lose herumliegt zuerst, normale Karten vor Foils.
-        return _allocate(sorted(real, key=lambda c: (c.kind is not None, c.foil, c.id)), wish.quantity, cards.in_name)
+        # Normale Karten vor Foils.
+        return _allocate(sorted(real, key=lambda c: (c.foil, c.id)), wish.quantity, cards.in_name)
     if any(copy.proxy for copy in free):
         ids = ", ".join(str(copy.id) for copy in free if copy.proxy)
         raise NotFree(f"{cards.in_name} ist nur als Proxy frei. Mit exemplar_rein ({ids}) geht es sofort.")

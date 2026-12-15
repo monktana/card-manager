@@ -1,7 +1,7 @@
 """Die schreibenden Werkzeuge: Tausch, Umsteck-Liste und Decklisten bearbeiten.
 
 Ausgangslage (conftest): „zwerge“ ist gebaut (1 Dáin, 4 Mountain). In Box 1 liegen 3 Mountain und 1 Sol Ring.
-Ohne Lagerort (Altbestand): 2 Sol Ring als Proxy und 1 Boros Charm in Foil. Counterspell steckt im Deck „blau“.
+In Proxies liegen 2 Sol Ring als Proxy, in Ordner 1 ein Boros Charm in Foil. Counterspell steckt im Deck „blau“.
 """
 
 import sqlite3
@@ -43,17 +43,12 @@ def lines(db, deck, section="deck"):
         )))
 
 
-def proxies_box(db):
-    with db.transaction() as con:
-        return con.execute("INSERT INTO locations (kind, name, container) VALUES ('bulk', 'Proxies', 'box')").lastrowid
-
-
 def total(db):
     with db.transaction() as con:
         return con.execute("SELECT SUM(quantity) FROM entries").fetchone()[0]
 
 
-def add(db, scryfall_id, oracle_id, name, location=None, quantity=1, foil=0, proxy=0):
+def add(db, scryfall_id, oracle_id, name, location=2, quantity=1, foil=0, proxy=0):
     with db.transaction() as con:
         return con.execute(
             """INSERT INTO entries (scryfall_id, oracle_id, name, foil, proxy, location_id, quantity, added_at)
@@ -84,23 +79,23 @@ def preview(db, names):
 def test_karte_aus_bulk(db, swap):
     before = total(db)
     result = swap("Mountain", "Sol Ring")
-    assert where(db, "ring") == {("zwerge", False): 1, (None, True): 2}
+    assert where(db, "ring") == {("zwerge", False): 1, ("Proxies", True): 2}
     assert where(db, "mountain") == {("zwerge", False): 3, ("Box 1", False): 4}, "an den Platz der neuen Karte"
     assert lines(db, "zwerge") == {"mountain": 3, "ring": 1}
     assert lines(db, "zwerge", "kandidaten") == {}, "wer ins Deck kommt, ist kein Kandidat mehr"
     assert result["karten_im_deck_danach"] == 5 and total(db) == before
 
 
-def test_karte_ohne_lagerort(db, swap):
-    with pytest.raises(NeedsTarget, match="Wohin kommt Mountain.*Box 1"):
-        swap("Mountain", "Boros Charm")
-    result = swap("Mountain", "Boros Charm", target="box 1")
+def test_karte_aus_anderem_bulk(db, swap):
+    result = swap("Mountain", "Boros Charm")
     assert where(db, "boros") == {("zwerge", False): 1}
-    assert where(db, "mountain")["Box 1", False] == 4
+    assert where(db, "mountain")["Ordner 1", False] == 1, "an den Platz der neuen Karte"
     assert result["tausche"][0]["umstecken"][1] == {
-        "karte": "Boros Charm", "anzahl": 1, "druck": "TST 2 en", "von": "Ohne Lagerort", "nach": "Deck: zwerge",
+        "karte": "Boros Charm", "anzahl": 1, "druck": "TST 2 en", "von": "Bulk: Ordner 1", "nach": "Deck: zwerge",
         "foil": True,
     }
+    swap("Mountain", None, target="box 1")
+    assert where(db, "mountain")["Box 1", False] == 4
 
 
 def test_karte_in_anderem_deck_wird_nie_genommen(db, swap):
@@ -127,18 +122,20 @@ def test_exemplar_aus_anderem_deck_geht_auch_nicht_mit_nummer(db, swap):
 # --- Tausch: mehrere Exemplare ---
 
 
-def test_mehrere_druckversionen_lose_und_normale_zuerst(db, swap):
-    add(db, "ring-en-foil", "ring", "Sol Ring", foil=1)
-    add(db, "ring-de", "ring", "Sol Ring")
-    swap("Mountain", "Sol Ring", target="Box 1")
+def test_mehrere_druckversionen_normale_zuerst(db, swap):
+    with db.transaction() as con:
+        con.execute("UPDATE entries SET foil = 1 WHERE scryfall_id = 'ring-en-4' AND location_id = 2")
+    add(db, "ring-de", "ring", "Sol Ring", location=5)
+    swap("Mountain", "Sol Ring")
     with db.transaction() as con:
         [row] = con.execute("SELECT scryfall_id FROM entries WHERE oracle_id = 'ring' AND location_id = 1").fetchall()
     assert row[0] == "ring-de"
+    assert where(db, "mountain")["Ordner 1", False] == 1
 
 
 def test_bestimmte_druckversion(db, swap):
     number = add(db, "ring-en-foil", "ring", "Sol Ring", foil=1)
-    result = swap("Mountain", "Sol Ring", copy_in=number, target="Box 1")
+    result = swap("Mountain", "Sol Ring", copy_in=number)
     assert result["tausche"][0]["umstecken"][1]["foil"] is True
 
 
@@ -162,15 +159,15 @@ def test_mehr_als_frei_sind(db, swap):
 def test_mehrere_druckversionen_zusammen(db, swap):
     add(db, "mountain-de", "mountain", "Mountain", quantity=2)
     result = swap(None, "Mountain", quantity=4)
-    assert [m["anzahl"] for m in result["tausche"][0]["umstecken"]] == [2, 2]
+    assert [m["anzahl"] for m in result["tausche"][0]["umstecken"]] == [3, 1]
 
 
 @pytest.mark.parametrize("loose", [0, 2])
 def test_gleiche_karte_gegen_anderes_exemplar(db, swap, loose):
     if loose:
-        add(db, "mountain-en-5", "mountain", "Mountain", quantity=loose)
+        add(db, "mountain-en-5", "mountain", "Mountain", location=5, quantity=loose)
     before = total(db)
-    swap("Mountain", "Mountain", quantity=2, target="Box 1")
+    swap("Mountain", "Mountain", quantity=2)
     assert total(db) == before and where(db, "mountain")["zwerge", False] == 4
     assert lines(db, "zwerge") == {"mountain": 4}
 
@@ -189,7 +186,6 @@ def test_nur_hinein_und_nur_hinaus(db, swap):
 def test_ziel_muss_ein_bulk_sein(db, swap):
     with pytest.raises(ChangeRejected, match="keinen Bulk-Lagerort „zwerge“"):
         swap("Mountain", None, target="zwerge")
-    proxies_box(db)
     with pytest.raises(ChangeRejected, match="echte Karte"):
         swap("Mountain", None, target="Proxies")
 
@@ -230,7 +226,7 @@ def test_leerer_tausch(swap):
 
 
 def test_hinweise_verhindern_nichts(db, swap):
-    assert "Farbidentität" in swap("Mountain", "Boros Charm", target="Box 1")["tausche"][0]["hinweise"][0]
+    assert "Farbidentität" in swap("Mountain", "Boros Charm")["tausche"][0]["hinweise"][0]
     add(db, "dain-en-1", "dain", "Dáin Ironfoot")
     assert "wäre dann 2x im Deck, erlaubt ist 1x" in swap(None, "Dáin Ironfoot")["tausche"][0]["hinweise"][0]
 
@@ -340,7 +336,7 @@ def test_proxy_nur_ausdruecklich(db, swap, preview, only_proxies):
     with pytest.raises(NeedsTarget):
         swap("Mountain", "Sol Ring", copy_in=only_proxies)
     swap("Mountain", "Sol Ring", copy_in=only_proxies, target="Box 1")
-    assert where(db, "ring") == {("zwerge", True): 1, (None, True): 1}
+    assert where(db, "ring") == {("zwerge", True): 1, ("Proxies", True): 1}
     [ring] = [c for c in queries.read_decklist(db, "zwerge")["deck"] if c["name"] == "Sol Ring"]
     assert ring["als_proxy_geplant"] is True
 
@@ -349,7 +345,6 @@ def test_proxy_geht_zuerst_hinaus(db, swap):
     add(db, "mountain-en-5", "mountain", "Mountain", location=1, proxy=1)
     with db.transaction() as con:
         con.execute("UPDATE decklist_lines SET quantity = 5 WHERE decklist_id = 1 AND oracle_id = 'mountain'")
-    proxies_box(db)
     swap("Mountain", None)
     assert where(db, "mountain")["Proxies", True] == 1, "ein Proxy geht von selbst nach Proxies"
 
@@ -381,9 +376,7 @@ def test_wird_moeglich_aber_nicht_von_selbst_ausgefuehrt(db, names, planned):
 
 def test_zweimal_abschliessen(db, names, planned):
     add(db, "counter-en-3", "counter", "Counterspell", quantity=2)
-    with pytest.raises(NeedsTarget):
-        changes.finish_planned(db, names, planned, True, "Test")
-    changes.finish_planned(db, names, planned, True, "Test", target="Box 1")
+    changes.finish_planned(db, names, planned, True, "Test")
     with pytest.raises(ChangeRejected, match="schon abgeschlossen"):
         changes.finish_planned(db, names, planned, True, "Test")
 
@@ -607,6 +600,38 @@ def test_migration_behaelt_die_daten(tmp_path, monkeypatch):
         assert con.execute("SELECT COUNT(*) FROM swaps").fetchone()[0] == 0
         with pytest.raises(sqlite3.IntegrityError):
             con.execute("INSERT INTO moves (decklist_id, name) VALUES (1, 'x')")
+
+
+def _version_6(tmp_path, monkeypatch, location):
+    monkeypatch.setattr(db_module, "MIGRATIONS", db_module.MIGRATIONS[:6])
+    old = Database(tmp_path / "alt.db")
+    with old.transaction() as con:
+        con.execute("INSERT INTO locations (id, kind, name, container) VALUES (1, 'bulk', 'Box 1', 'box')")
+        con.execute(
+            "INSERT INTO entries (scryfall_id, oracle_id, name, foil, proxy, location_id, quantity, added_at) "
+            "VALUES ('s', 'o', 'Sol Ring', 0, 0, ?, 2, 'heute')", (location,),
+        )
+    monkeypatch.undo()
+
+
+def test_migration_jedes_exemplar_hat_einen_lagerort(tmp_path, monkeypatch):
+    _version_6(tmp_path, monkeypatch, 1)
+    with Database(tmp_path / "alt.db").transaction() as con:
+        assert tuple(con.execute("SELECT name, location_id, quantity FROM entries").fetchone()) == ("Sol Ring", 1, 2)
+        with pytest.raises(sqlite3.IntegrityError, match="NOT NULL"):
+            con.execute(
+                "INSERT INTO entries (scryfall_id, oracle_id, name, foil, proxy, location_id, quantity, added_at) "
+                "VALUES ('t', 'o', 'Sol Ring', 0, 0, NULL, 1, 'heute')"
+            )
+
+
+def test_migration_bricht_bei_altbestand_ohne_lagerort_ab(tmp_path, monkeypatch):
+    _version_6(tmp_path, monkeypatch, None)
+    with pytest.raises(sqlite3.IntegrityError, match="NOT NULL"):
+        Database(tmp_path / "alt.db")
+    with sqlite3.connect(tmp_path / "alt.db") as con:
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 6, "nichts geändert"
+        assert con.execute("SELECT COUNT(*) FROM entries").fetchone()[0] == 1
 
 
 # --- Anzeigename ---

@@ -20,7 +20,7 @@ Ein physisches Stück einer Druckversion. Die Anzahl zählt Exemplare.
 Wo Exemplare physisch liegen. Hat eine Art (Deck oder Bulk) und einen Namen. Im Export wird er zur Gruppe (`#! Deck: vivi-ornitier`).
 
 **Ohne Lagerort**:
-Kein gültiger Zustand mehr: Jedes Exemplar hat einen Lagerort. Alte Einträge ohne Lagerort werden einsortiert und dürfen nicht neu entstehen.
+Gibt es nicht: Jedes Exemplar hat einen Lagerort. Den früheren Altbestand ohne Lagerort hat der Nutzer bis zum 15.12.2026 einsortiert.
 _Vermeiden_: Aus Decks, Eingang, Unsortiert
 
 **Deck**:

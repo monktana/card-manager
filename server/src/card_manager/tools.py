@@ -20,8 +20,7 @@ INSTRUCTIONS = """Magic-Sammlung und Commander-Decks des Nutzers. Diese Daten si
 
 Begriffe:
 - Karte: unabhängig vom Druck („Sol Ring“). Druckversion: Karte in einem bestimmten Set. Exemplar: ein physisches Stück.
-- Lagerort: wo Exemplare liegen, Art Deck oder Bulk. Jedes Exemplar hat einen. „Ohne Lagerort“ gibt es nur noch bei
-  altem Bestand, der noch einsortiert wird.
+- Lagerort: wo Exemplare liegen, Art Deck oder Bulk (Box oder Ordner). Jedes Exemplar hat einen.
 - Frei ist, was in keinem Deck steckt. Karten in anderen Decks stehen nicht zur Verfügung.
 - Deckliste: was zu einem Deck gehört, mit den Bereichen Commander, Deck und Kandidaten (in Frage kommende Karten, nicht
   im Deck). Ist sie mit einem Lagerort verknüpft, ist das Deck gebaut, sonst ist sie eine Deckidee.
@@ -147,7 +146,7 @@ def register(server: MCPServer, db: Database) -> None:
         manawert_max: int | None = None,
         seltenheit: Literal["common", "uncommon", "rare", "mythic", "special", "bonus"] | None = None,
         set: Annotated[str | None, Field(description="Set-Code, z. B. „ltr“")] = None,
-        lagerort: Annotated[str | None, Field(description="Teil des Lagerorts: „Box 1“, „Deck: aang“, „Ohne Lagerort“")] = None,
+        lagerort: Annotated[str | None, Field(description="Teil des Lagerorts: „Box 1“, „Deck: aang“")] = None,
         nur_frei: Annotated[bool, Field(description="Nur Exemplare, die in keinem Deck stecken")] = False,
         foil: bool | None = None,
         proxy: Annotated[bool | None, Field(description="true: nur Proxies, false: nur echte Karten")] = None,
