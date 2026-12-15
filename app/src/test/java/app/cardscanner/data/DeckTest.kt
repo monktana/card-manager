@@ -28,7 +28,7 @@ class DeckTest {
          "geplante_tausche": [{"nummer": 5, "raus": "Opt", "rein": "Ponder", "anzahl": 1, "grund": null,
                                "jetzt_möglich": false, "zu_beschaffen": 1}],
          "umstecken": [{"nummer": 1, "deck": "aang", "karte": "Forest", "anzahl": 1, "druck": "FDN 280 en",
-                        "von": "ohne Lagerort", "nach": "Deck: aang", "proxy": true}],
+                        "von": "Bulk: Box 1", "nach": "Deck: aang", "proxy": true}],
          "auswertung": {"karten": 98, "lands": 37, "nichtlands": 61, "durchschnittlicher_manawert": 3.1,
                         "manakurve": {}, "kartentypen": {"Instant": 10, "Land": 37, "Creature": 30},
                         "kategorien": {"ohne Kategorie": 98},

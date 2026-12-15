@@ -63,7 +63,7 @@ data class CollectionFilter(
     val rarities: Set<String> = emptySet(),
     /** Set-Code oder Teil des Set-Namens. */
     val set: String = "",
-    /** Lagerort-IDs; [NO_LOCATION] steht für „ohne Lagerort“. */
+    /** Lagerort-IDs. */
     val locations: Set<Long> = emptySet(),
     val freeOnly: Boolean = false,
     val foil: TriState = TriState.ANY,
@@ -98,7 +98,7 @@ data class CollectionFilter(
         if (manaMax != null && (card == null || card.manaValue > manaMax)) return false
         if (rarities.isNotEmpty() && e.rarity !in rarities) return false
         if (set.isNotBlank() && !e.setCode.equals(set.trim(), true) && !Search.normalize(e.setName).contains(Search.normalize(set))) return false
-        if (locations.isNotEmpty() && (e.locationId ?: NO_LOCATION) !in locations) return false
+        if (locations.isNotEmpty() && e.locationId !in locations) return false
         if (freeOnly && !item.free) return false
         if (!foil.allows(e.foil) || !proxy.allows(e.proxy)) return false
         if (languages.isNotEmpty() && e.lang !in languages) return false
@@ -119,8 +119,6 @@ data class CollectionFilter(
     }
 
     companion object {
-        const val NO_LOCATION = -1L
-
         private fun TriState.allows(value: Boolean) = this == TriState.ANY || (this == TriState.YES) == value
     }
 }

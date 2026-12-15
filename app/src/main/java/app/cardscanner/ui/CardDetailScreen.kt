@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.cardscanner.data.CardDetail
+import app.cardscanner.data.CollectionExport
 import app.cardscanner.data.CollectionItem
 import app.cardscanner.data.EntryWithLocation
 import app.cardscanner.data.Section
@@ -153,7 +154,7 @@ private fun Copies(d: CardDetail, onEdit: (CollectionItem) -> Unit) {
             CardThumb(e.imageUrl, e.name, width = 48.dp)
             SpacerW(12.dp)
             Column(Modifier.weight(1f)) {
-                Text(item.location?.label ?: "ohne Lagerort", fontWeight = FontWeight.Medium)
+                Text(item.location?.label ?: CollectionExport.UNKNOWN_LOCATION, fontWeight = FontWeight.Medium)
                 Text(
                     listOfNotNull(
                         "${e.setCode.uppercase()} ${e.collectorNumber}",

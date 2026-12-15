@@ -8,7 +8,7 @@ import java.time.LocalDate
  * werden kann.
  *
  * - `sammlung.txt` ist eine Namen-Datei für `scripts/scryfall/kartentexte.py` und Claude Desktop:
- *   `1 Lightning Bolt (M11) 149`, gruppiert mit `#! Deck: name` / `#! Bulk: name` / `#! Ohne Lagerort`.
+ *   `1 Lightning Bolt (M11) 149`, gruppiert mit `#! Deck: name` / `#! Bulk: name`.
  *   Proxies stehen in einer eigenen Gruppe direkt danach (`#! Deck: name (Proxies)`).
  *   Das Skript schneidet `(SET) Nr` am Zeilenende ab; eine Foil-Markierung dahinter würde das
  *   verhindern. Foil und Sprache stehen deshalb nur in der CSV.
@@ -16,7 +16,8 @@ import java.time.LocalDate
  */
 object CollectionExport {
 
-    const val NO_LOCATION = "Ohne Lagerort"
+    /** Nur, wenn die lokale Kopie einen Lagerort nicht kennt. Auf dem Server hat jedes Exemplar einen. */
+    const val UNKNOWN_LOCATION = "Lagerort unbekannt"
 
     val CSV_COLUMNS = listOf(
         "scryfall_id", "oracle_id", "name", "druckname", "set", "set_name", "nr", "sprache",
@@ -42,7 +43,7 @@ object CollectionExport {
         }
     }
 
-    /** Decks zuerst, dann Bulk, dann ohne Lagerort; jeweils nach Name, echte Karten vor Proxies. */
+    /** Decks zuerst, dann Bulk; jeweils nach Name, echte Karten vor Proxies. */
     private fun grouped(entries: List<EntryWithLocation>): List<Pair<String, List<EntryWithLocation>>> =
         entries.groupBy { it.location to it.entry.proxy }
             .toList()
@@ -57,7 +58,7 @@ object CollectionExport {
 
     /** Im Lagerort „Proxies“ sind Proxies der Normalfall; dort werden die echten Karten markiert. */
     private fun groupLabel(location: StorageLocation?, proxy: Boolean): String {
-        val base = location?.technicalLabel ?: NO_LOCATION
+        val base = location?.technicalLabel ?: UNKNOWN_LOCATION
         return when {
             location?.isProxies == true -> if (proxy) base else "$base (echte Karten)"
             proxy -> "$base (Proxies)"

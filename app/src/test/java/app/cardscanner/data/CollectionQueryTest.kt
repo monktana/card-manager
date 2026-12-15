@@ -76,7 +76,7 @@ class CollectionQueryTest {
 
     @Test
     fun `Lagerort, frei, Foil, Proxy, Sprache, Preis`() {
-        assertEquals(listOf(3L), names(CollectionFilter(locations = setOf(CollectionFilter.NO_LOCATION))))
+        assertEquals(listOf(1L, 5L), names(CollectionFilter(locations = setOf(box.id))))
         assertEquals(listOf(1L, 3L, 5L), names(CollectionFilter(freeOnly = true)))
         assertEquals(listOf(1L), names(CollectionFilter(foil = TriState.YES)))
         assertEquals(listOf(1L, 2L, 4L, 5L), names(CollectionFilter(proxy = TriState.NO)))

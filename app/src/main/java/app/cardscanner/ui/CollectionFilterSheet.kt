@@ -129,11 +129,6 @@ fun CollectionFilterSheet(
 
             Label("Lagerort")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = CollectionFilter.NO_LOCATION in filter.locations,
-                    onClick = { onChange(filter.copy(locations = filter.locations.toggle(CollectionFilter.NO_LOCATION))) },
-                    label = { Text("ohne Lagerort") },
-                )
                 locations.forEach { location ->
                     FilterChip(
                         selected = location.id in filter.locations,

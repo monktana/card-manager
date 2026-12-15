@@ -243,7 +243,7 @@ class CollectionViewModel(
         }
     }
 
-    /** Verschiebt alle Exemplare der ausgewählten Einträge, z. B. einen Stapel aus „ohne Lagerort“ in eine Box. */
+    /** Verschiebt alle Exemplare der ausgewählten Einträge, z. B. einen Stapel von einer Box in eine andere. */
     fun moveSelected(target: LocationChoice) {
         val chosen = entries.value.filter { it.entry.id in selected.value }
         if (chosen.isEmpty()) return

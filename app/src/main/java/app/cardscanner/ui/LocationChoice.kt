@@ -29,7 +29,7 @@ sealed interface LocationChoice {
     }
 
     companion object {
-        /** Altbestand ohne Lagerort hat keine Auswahl. */
+        /** Kennt die lokale Kopie den Lagerort nicht, gibt es keine Auswahl. */
         fun of(location: StorageLocation?): LocationChoice? = location?.let(::Existing)
     }
 }

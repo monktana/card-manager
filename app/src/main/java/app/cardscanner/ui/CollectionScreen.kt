@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.cardscanner.data.CardGroup
+import app.cardscanner.data.CollectionExport
 import app.cardscanner.data.CollectionItem
 import app.cardscanner.data.EntryWithLocation
 import app.cardscanner.data.SortOrder
@@ -362,7 +363,7 @@ private fun EntryRow(
                     e.lang.uppercase(),
                     "Foil".takeIf { e.foil },
                     "Proxy".takeIf { e.proxy },
-                    item.location?.label ?: "ohne Lagerort",
+                    item.location?.label ?: CollectionExport.UNKNOWN_LOCATION,
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.Gray,
@@ -473,7 +474,7 @@ private fun MoveDialog(
                     "${e.printedName ?: e.name} · ${e.setCode.uppercase()} ${e.collectorNumber}" +
                         (if (e.foil) " · Foil" else "") + (if (e.proxy) " · Proxy" else ""),
                 )
-                Text("Von: ${current?.label ?: "ohne Lagerort"} (${e.quantity} Stück)", color = Color.Gray)
+                Text("Von: ${current?.label ?: CollectionExport.UNKNOWN_LOCATION} (${e.quantity} Stück)", color = Color.Gray)
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Anzahl", Modifier.weight(1f))

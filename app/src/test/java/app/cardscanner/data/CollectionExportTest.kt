@@ -32,7 +32,7 @@ class CollectionExportTest {
         val text = CollectionExport.namesFile(
             listOf(
                 entry("Sol Ring", "c21", "263", box),
-                entry("Lightning Bolt", "m11", "149", null),
+                entry("Lightning Bolt", "m11", "149", box),
                 entry("Vivi Ornitier", "fin", "248", vivi),
                 entry("Counterspell", "fdc", "61", vivi, quantity = 2),
                 entry("Rhystic Study", "pcy", "45", reforged, lang = "de", printedName = "Rhystisches Studium"),
@@ -51,10 +51,8 @@ class CollectionExportTest {
             1 Vivi Ornitier (FIN) 248
 
             #! Bulk: Box 1
-            1 Sol Ring (C21) 263
-
-            #! Ohne Lagerort
             1 Lightning Bolt (M11) 149
+            1 Sol Ring (C21) 263
 
         """.trimIndent()
         assertEquals(expected, text)
@@ -141,7 +139,7 @@ class CollectionExportTest {
                 entry("Cyclonic Rift", "mm3", "35", reforged, proxy = true),
                 entry("Rhystic Study", "pcy", "45", proxies, proxy = true),
                 entry("Island", "fra", "283", proxies),
-                entry("Lightning Bolt", "m11", "149", null, proxy = true),
+                entry("Lightning Bolt", "m11", "149", box, proxy = true),
             ),
             LocalDate.of(2026, 11, 29),
         )
@@ -155,14 +153,14 @@ class CollectionExportTest {
             #! Deck: multiverse-reforged (Proxies)
             1 Cyclonic Rift (MM3) 35
 
+            #! Bulk: Box 1 (Proxies)
+            1 Lightning Bolt (M11) 149
+
             #! Bulk: Proxies (echte Karten)
             1 Island (FRA) 283
 
             #! Bulk: Proxies
             1 Rhystic Study (PCY) 45
-
-            #! Ohne Lagerort (Proxies)
-            1 Lightning Bolt (M11) 149
 
         """.trimIndent()
         assertEquals(expected, text)
