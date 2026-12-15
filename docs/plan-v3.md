@@ -43,8 +43,8 @@ Entschieden am 15.12.2026 (Grilling). Begriffe: `GLOSSARY.md` (Anzeigename, Tech
 
 ## Stand (15.12.2026)
 
-- **Phase 9 Server 0.11.0:** fertig, 240 Tests grün, noch nicht deployt. Zusätzlich liefert der Stand je Deck-Lagerort Anzeigename und Commander-Bilder (`bilder`), damit die Lagerort-Auswahl ohne `/api/decks` auskommt. Der Import per CLI (`collection_import.py`) bleibt unverändert: Er ist das Werkzeug von der Umstellung und ersetzt alles.
-- **Phase 10 App:** gebaut, Unit-Tests grün, Migrationstest 6→7 geschrieben (läuft erst auf dem Pixel). Noch nicht installiert.
+- **Phase 9 Server 0.11.0:** fertig, 240 Tests grün, live seit 15.12.2026. Zusätzlich liefert der Stand je Deck-Lagerort Anzeigename und Commander-Bilder (`bilder`), damit die Lagerort-Auswahl ohne `/api/decks` auskommt. Der Import per CLI (`collection_import.py`) bleibt unverändert: Er ist das Werkzeug von der Umstellung und ersetzt alles.
+- **Phase 10 App:** auf dem Pixel installiert (15.12.2026), Unit-Tests grün, alle 6 Migrationstests auf dem Gerät grün. App-Daten vorher gesichert. Alle Bulk-Lagerorte stehen nach der Migration auf Box; „Ordner 1“ muss in der Lagerort-Verwaltung auf Ordner umgestellt werden.
 - **Phase 11 Logo:** Deckbox gewählt, Karten mit hellem Rand, dunklem Rahmen und farbigem Bild (in Creme sahen sie aus wie Finger). Die Platzhalter im Dialog nutzen dieselben Kartenfarben.
 - **Phase 12 Doku:** CLAUDE.md, Glossar, ADR 0002, Server-README und MCP-Instruktionen angepasst. Die Projektanweisungen brauchen nichts Neues, die Regel zum Tauschziel kommt vom Server.
 - **Daten:** Commander von `dain` auf Dáin of the Ancient Halls gesetzt (15.12.2026). Danach gibt es kein gebautes Deck ohne Commander mehr.
