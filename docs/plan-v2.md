@@ -49,3 +49,22 @@ Umfang: siehe `CLAUDE.md`, Abschnitt „v2“. Entschieden am 14.12.2026: **Deck
 **Ergebnis (14.12.2026):** Server 0.9.0 live. Auf dem Pixel aus der Sammlung (The Theorist: Loyalität, Text EN/DE, ab 34,84 €, drei Exemplare, der Proxy ohne Preis) und aus der Deckliste (Badgermole, zurück ins offene Deck) geprüft, im Flugmodus mit Text, Preisen, Exemplaren, Decklisten und zwischengespeicherten Bildern. Die Umsteck-Liste war leer; der Weg über den englischen Namen ist per Unit-Test abgedeckt.
 
 **v2 ist damit abgeschlossen (14.12.2026).**
+
+## Nach v2: Anpassungen (14.12.2026)
+
+Nach Vorlage von ManaBox-Screenshots des Nutzers, Einzelheiten in `CLAUDE.md` unter „Anpassungen“ und „Auswertung“.
+
+- **Suche:** `data/Search.kt` normalisiert (Akzente, ß, Sonderzeichen) und sucht ohne genaue Treffer ähnliche Namen (Damerau-Levenshtein, Hinweis „Keine genauen Treffer, ähnliche Namen:“).
+- **Oberfläche:** Reiter Sammlung, Decks, Scannen, Umstecken (Start in Sammlung). Artwork statt Kartenbild (`artCrop` in `ui/Common.kt`), Deck-Kacheln mit Commander-Artwork, Sprachwahl im Kartendetail, offizielle Mana-Symbole (`ui/ManaSymbols.kt`, `coil-svg`), fünf Schriftrollen.
+- **Auswertung:** `ui/DeckAnalysisView.kt`, eine Kachel je Auswertung, Kreisdiagramme mit Beschriftung außen. Reiter im Deck-Detail per `HorizontalPager` wischbar. Kategorien ausgeblendet, das Feld bleibt auf dem Server.
+- **Server 0.10.0:** `/api/decks` liefert in der Auswertung die Token mit Bild (`bild`), die MCP-Ausgabe von `auswertung` bleibt unverändert.
+- Room bleibt bei Version 6.
+
+**Geprüft auf dem Pixel:** Suche („Dain Iron“, „Rhystik Studz“), Deck-Kacheln, Kartendetail mit Symbolen, Auswertung von aang (Kurve, Farben, Manakosten, Manaquellen, Kartentypen, Untertypen wie `auswertung`), Wischen.
+
+**Offen:**
+- Token-Kachel auf dem Pixel noch nicht angesehen (braucht Server 0.10.0, live seit 15.12.2026; in der App einmal ↻ in Decks).
+- Idee, nicht beschlossen: In der Schnellsuche Treffer im Kartennamen vor Treffern im Lagerort sortieren („Dain“ findet auch alle 88 Einträge im Lagerort „dain“).
+- Kategorien: keine automatische Logik, nur von Hand per `kategorie_setzen`. Vorerst zurückgestellt.
+- Beim Nutzer: Deck dain mit „Ersetzen“ neu scannen und Commander setzen; bei eriette fehlt eine Karte.
+- Die App wird jetzt im Alltag benutzt; Rückmeldungen daraus sind der nächste Schritt.
