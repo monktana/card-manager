@@ -19,6 +19,7 @@ from card_manager.db import Database
 
 MAX_BODY = 2_000_000
 Kind = Literal["deck", "bulk"]
+Container = Literal["box", "ordner"]
 Name = Annotated[str, Field(min_length=1, max_length=60)]
 Count = Annotated[int, Field(ge=1, le=10_000)]
 
@@ -45,6 +46,24 @@ class Druck(Model):
 class Lagerort(Model):
     art: Kind
     name: Name
+    behaelter: Container | None = None
+
+    def place(self) -> bookings.Place:
+        return bookings.Place(self.art, self.name, self.behaelter)
+
+
+class Commander(Model):
+    oracle_id: Annotated[str, Field(min_length=1, max_length=64)]
+    name: Annotated[str, Field(min_length=1, max_length=200)]
+
+
+class LagerortAnlegen(Lagerort):
+    commander: Annotated[list[Commander], Field(max_length=2)] = []
+
+
+class Anzeigename(Model):
+    deck_id: int
+    anzeigename: Annotated[str | None, Field(max_length=60)] = None
 
 
 class ScanKarte(Model):
@@ -55,8 +74,9 @@ class ScanKarte(Model):
 
 
 class Scan(Model):
-    lagerort: Lagerort | None = None
+    lagerort: Lagerort
     ersetzen: bool = False
+    rest_nach: Lagerort | None = None
     karten: Annotated[list[ScanKarte], Field(max_length=2000)]
 
 
@@ -65,7 +85,7 @@ class EintragAendern(Model):
     anzahl: Annotated[int, Field(ge=0, le=10_000)]
     foil: bool
     proxy: bool
-    lagerort_id: int | None = None
+    lagerort_id: int
     druck: Druck | None = None
 
 
@@ -76,7 +96,7 @@ class Teil(Model):
 
 class Verschieben(Model):
     eintraege: Annotated[list[Teil], Field(min_length=1, max_length=2000)]
-    lagerort_id: int | None = None
+    lagerort_id: int
 
 
 class Ids(Model):
@@ -88,6 +108,7 @@ class LagerortAendern(Model):
     art: Kind
     name: Name
     zusammenfuehren: bool = False
+    behaelter: Container | None = None
 
 
 class LagerortLoeschen(Model):
@@ -135,9 +156,9 @@ def routes(db: Database, token: str | None) -> list[tuple[str, str, Callable[[Re
         return _json(request, {"karten": catalog.known_cards(db)})
 
     def scan(b: Booking, d: Scan) -> dict:
-        location = (d.lagerort.art, d.lagerort.name) if d.lagerort else None
         items = [ScanItem(k.druck.printing(), k.foil, k.proxy, k.anzahl) for k in d.karten]
-        return bookings.scan(b, location, d.ersetzen, items)
+        rest = d.rest_nach.place() if d.rest_nach else None
+        return bookings.scan(b, d.lagerort.place(), d.ersetzen, items, rest)
 
     def entry(b: Booking, d: EintragAendern) -> dict:
         printing = d.druck.printing() if d.druck else None
@@ -153,15 +174,27 @@ def routes(db: Database, token: str | None) -> list[tuple[str, str, Callable[[Re
             Verschieben, lambda b, d: bookings.move(b, [(t.id, t.anzahl) for t in d.eintraege], d.lagerort_id)
         )),
         ("/api/loeschen", "POST", change(Ids, lambda b, d: bookings.delete(b, d.ids))),
-        ("/api/lagerort/anlegen", "POST", change(Lagerort, lambda b, d: bookings.create_location(b, d.art, d.name))),
+        ("/api/lagerort/anlegen", "POST", change(LagerortAnlegen, lambda b, d: bookings.create_location(
+            b, d.place(), [(c.oracle_id, _card_name(b, c)) for c in d.commander]
+        ))),
         ("/api/lagerort/aendern", "POST", change(
-            LagerortAendern, lambda b, d: bookings.rename_location(b, d.id, d.art, d.name, d.zusammenfuehren)
+            LagerortAendern,
+            lambda b, d: bookings.rename_location(b, d.id, d.art, d.name, d.zusammenfuehren, d.behaelter),
+        )),
+        ("/api/deck/anzeigename", "POST", change(
+            Anzeigename, lambda b, d: bookings.set_display_name(b, d.deck_id, d.anzeigename)
         )),
         ("/api/lagerort/loeschen", "POST", change(
             LagerortLoeschen, lambda b, d: bookings.delete_location(b, d.id, d.ziel_id)
         )),
         ("/api/umstecken/abhaken", "POST", change(Ids, lambda b, d: bookings.check_off(b, d.ids))),
     ]
+
+
+def _card_name(booking: Booking, commander: Commander) -> str:
+    """Der englische Name aus den Kartendaten, falls die Karte dort schon steht."""
+    row = booking.con.execute("SELECT name FROM cards.cards WHERE oracle_id = ?", (commander.oracle_id,)).fetchone()
+    return row[0] if row else commander.name
 
 
 def _refused(request: Request, token: str | None) -> Response | None:

@@ -141,7 +141,7 @@ def test_karte_mit_zwei_seiten(db, names):
 def test_decklisten(db):
     decks = {d["name"]: d for d in queries.list_decklists(db)}
     assert decks["zwerge"] == {
-        "name": "zwerge", "gebaut": True, "commander": ["Dáin Ironfoot"], "karten": 5, "kandidaten": 1,
+        "name": "zwerge", "anzeigename": "Dáin Ironfoot", "gebaut": True, "commander": ["Dáin Ironfoot"], "karten": 5, "kandidaten": 1,
         "fehlende_karten": 0, "geplante_tausche": 0, "davon_jetzt_möglich": 0, "noch_umzustecken": 0,
     }
     assert decks["idee"]["gebaut"] is False
@@ -273,7 +273,7 @@ READING = {
 WRITING = {
     "tauschen", "geplanten_tausch_abschliessen", "umstecken_abhaken", "kandidat_setzen", "kandidat_entfernen",
     "kategorie_setzen", "proxy_planen", "commander_setzen", "deckidee_anlegen", "deckliste_kopieren",
-    "deckidee_loeschen", "notizen_schreiben",
+    "deckidee_loeschen", "notizen_schreiben", "anzeigename_setzen",
 }
 
 

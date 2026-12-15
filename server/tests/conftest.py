@@ -52,8 +52,8 @@ def db(tmp_path):
         {"oracle_id": "dain", "published_at": "2020-01-01", "comment": "Ein Ruling."},
     ])
     with db.transaction() as con:
-        con.executemany("INSERT INTO locations VALUES (?, ?, ?)", [
-            (1, "deck", "zwerge"), (2, "bulk", "Box 1"), (3, "deck", "blau"),
+        con.executemany("INSERT INTO locations (id, kind, name, container) VALUES (?, ?, ?, ?)", [
+            (1, "deck", "zwerge", None), (2, "bulk", "Box 1", "box"), (3, "deck", "blau", None),
         ])
         entry = "INSERT INTO entries (scryfall_id, oracle_id, name, foil, proxy, location_id, quantity, added_at) VALUES (?,?,?,?,?,?,?,?)"
         con.executemany(entry, [

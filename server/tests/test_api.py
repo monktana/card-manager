@@ -7,7 +7,7 @@ import uuid
 import pytest
 from starlette.testclient import TestClient
 
-from card_manager import queries
+from card_manager import changes, queries
 from card_manager.app import create_app
 from card_manager.config import Settings
 
@@ -42,8 +42,11 @@ def druck(scryfall_id="ring-en-4", oracle_id="ring", name="Sol Ring", **extra):
             "collector_number": "4", "lang": "en", **extra}
 
 
-def scan(api, karten, lagerort=None, ersetzen=False, key=None, status=200):
-    return post(api, "/api/scan", key, status, lagerort=lagerort, ersetzen=ersetzen, karten=karten)
+BOX = {"art": "bulk", "name": "Box 1"}
+
+
+def scan(api, karten, lagerort=BOX, ersetzen=False, key=None, status=200, **extra):
+    return post(api, "/api/scan", key, status, lagerort=lagerort, ersetzen=ersetzen, karten=karten, **extra)
 
 
 def deck_lines(db, deck, section="deck"):
@@ -91,7 +94,7 @@ def test_scan_kommt_genau_einmal_an(api, db):
     first = scan(api, karten, key="sitzung-1")
     again = scan(api, karten, key="sitzung-1")
     assert again["ergebnis"] == first["ergebnis"] | {"wiederholt": True}
-    assert entry(api, "ring-en-4", None)["anzahl"] == 2
+    assert entry(api, "ring-en-4", 2)["anzahl"] == 3
 
 
 def test_scan_in_bulk_aendert_keine_deckliste(api, db):
@@ -107,13 +110,33 @@ def test_ergaenzen_aendert_die_deckliste(api, db):
     assert queries.changelog(db, "zwerge")[0]["wer"] == "App"
 
 
-def test_neues_deck_bekommt_eine_deckliste(api, db):
+def test_scan_braucht_einen_lagerort(api):
+    scan(api, [{"druck": druck(), "anzahl": 1}], None, status=400)
+
+
+def test_neues_deck_nur_mit_commander(api, db):
+    before = stand(api)
+    scan(api, [{"druck": druck(), "anzahl": 1}], {"art": "deck", "name": "neu"}, status=400)
+    post(api, "/api/lagerort/anlegen", status=400, art="deck", name="neu")
+    assert stand(api) == before
+    commander = {"oracle_id": "dain", "name": "egal"}
+    post(api, "/api/lagerort/anlegen", art="deck", name="neu", commander=[commander])
     scan(api, [{"druck": druck(), "anzahl": 1}], {"art": "deck", "name": "neu"})
     result = queries.read_decklist(db, "neu")
     assert result["gebaut"] and deck_lines(db, "neu") == {"Sol Ring": 1}
+    assert deck_lines(db, "neu", "commander") == {"Dáin Ironfoot": 1}, "Name aus den Kartendaten"
+    assert result["anzeigename"] == "Dáin Ironfoot"
+    assert [m["name"] for m in result["fehlende_karten"]] == ["Dáin Ironfoot"]
+    post(api, "/api/lagerort/anlegen", status=409, art="deck", name="neu", commander=[commander])
 
 
-def test_deckidee_wird_gebaut(api, db):
+def test_deckidee_ohne_commander_wird_nicht_gebaut(api, db):
+    scan(api, [{"druck": druck(), "anzahl": 1}], {"art": "deck", "name": "idee"}, status=400)
+    assert queries.read_decklist(db, "idee")["gebaut"] is False
+
+
+def test_deckidee_wird_gebaut(api, db, names):
+    changes.set_commanders(db, names, "idee", ["Sol Ring"], "Test")
     scan(api, [{"druck": druck(), "anzahl": 1}], {"art": "deck", "name": "idee"})
     result = queries.read_decklist(db, "idee")
     assert result["gebaut"] and result["lagerort"] == "Deck: idee"
@@ -123,7 +146,7 @@ def test_deckidee_wird_gebaut(api, db):
 def test_unbekannte_druckversion_hat_trotzdem_kartendaten(api, db):
     new = druck("ring-ja", lang="ja", printed_name="太陽の指輪", set_code="new", collector_number="9")
     scan(api, [{"druck": new, "anzahl": 1}])
-    assert entry(api, "ring-ja", None)["printed_name"] == "太陽の指輪"
+    assert entry(api, "ring-ja", 2)["printed_name"] == "太陽の指輪"
     with db.transaction() as con:
         [copy] = [c for c in queries.copies(con, ["ring"]) if c.scryfall_id == "ring-ja"]
     assert copy.printing == "NEW 9 ja"
@@ -144,22 +167,28 @@ def test_inventur(api, db):
         con.execute("INSERT INTO moves (decklist_id, name, printing, foil, proxy, quantity, source, target, created_at) "
                     "VALUES (1, 'x', 'x', 0, 0, 1, 'a', 'b', 'heute')")
     mountain = druck("mountain-en-5", "mountain", "Mountain")
-    scan(api, [{"druck": mountain, "anzahl": 2}, {"druck": druck(), "anzahl": 1}],
-         {"art": "deck", "name": "zwerge"}, ersetzen=True)
+    karten = [{"druck": mountain, "anzahl": 2}, {"druck": druck(), "anzahl": 1}]
+    zwerge = {"art": "deck", "name": "zwerge"}
+    scan(api, karten, zwerge, ersetzen=True, status=400)
+    scan(api, karten, zwerge, ersetzen=True, rest_nach=zwerge, status=400)
+    scan(api, karten, zwerge, ersetzen=True, rest_nach={"art": "bulk", "name": "Rest", "behaelter": "ordner"})
+    rest = [l for l in stand(api)["lagerorte"] if l["name"] == "Rest"][0]
+    assert rest["behaelter"] == "ordner"
     assert entry(api, "mountain-en-5", 1)["anzahl"] == 2
-    assert entry(api, "mountain-en-5", None)["anzahl"] == 2, "was fehlt, ist ohne Lagerort"
-    assert entry(api, "dain-de-1", None)["anzahl"] == 1
+    assert entry(api, "mountain-en-5", rest["id"])["anzahl"] == 2, "was fehlt, kommt in den Rest-Bulk"
+    assert entry(api, "dain-de-1", rest["id"])["anzahl"] == 1
     assert deck_lines(db, "zwerge") == {"Mountain": 2, "Sol Ring": 1}
-    assert deck_lines(db, "zwerge", "commander") == {}
+    assert deck_lines(db, "zwerge", "commander") == {"Dáin Ironfoot": 1}, "der Commander bleibt"
     result = queries.read_decklist(db, "zwerge")
+    assert [m["name"] for m in result["fehlende_karten"]] == ["Dáin Ironfoot"]
     assert result["umsteck_liste"] == [] and len(result["geplante_tausche"]) == 1
-    assert queries.changelog(db, "zwerge")[0]["was"].startswith("Inventur. Hinein: Sol Ring. Hinaus: ")
+    assert queries.changelog(db, "zwerge")[0]["was"] == "Inventur. Hinein: Sol Ring. Hinaus: 2x Mountain."
 
 
 def test_inventur_ohne_abweichung(api, db):
     scan(api, [{"druck": druck("dain-de-1", "dain", "Dáin Ironfoot"), "anzahl": 1},
                {"druck": druck("mountain-en-5", "mountain", "Mountain"), "anzahl": 4}],
-         {"art": "deck", "name": "zwerge"}, ersetzen=True)
+         {"art": "deck", "name": "zwerge"}, ersetzen=True, rest_nach=BOX)
     assert deck_lines(db, "zwerge", "commander") == {"Dáin Ironfoot": 1}
     assert queries.changelog(db, "zwerge")[0]["was"] == "Inventur. Keine Abweichung."
 
@@ -172,7 +201,14 @@ def test_mehrere_verschieben(api, db):
     post(api, "/api/verschieben", eintraege=[{"id": dain["id"], "anzahl": 1}, {"id": mountain["id"], "anzahl": 3}],
          lagerort_id=2)
     assert entry(api, "mountain-en-5", 2)["anzahl"] == 6 and entry(api, "dain-de-1", 2)["anzahl"] == 1
-    assert deck_lines(db, "zwerge") == {"Mountain": 1} and deck_lines(db, "zwerge", "commander") == {}
+    assert deck_lines(db, "zwerge") == {"Mountain": 1}
+    assert deck_lines(db, "zwerge", "commander") == {"Dáin Ironfoot": 1}, "der Commander bleibt, fehlt jetzt"
+
+
+def test_verschieben_braucht_ein_ziel(api):
+    ring = entry(api, "ring-en-4", 2)
+    post(api, "/api/verschieben", status=400, eintraege=[{"id": ring["id"], "anzahl": 1}])
+    post(api, "/api/verschieben", status=400, eintraege=[{"id": ring["id"], "anzahl": 1}], lagerort_id=None)
 
 
 def test_in_ein_deck_verschieben(api, db):
@@ -205,7 +241,7 @@ def test_sprache_aendern(api, db):
 def test_anzahl_null_loescht(api, db):
     dain = entry(api, "dain-de-1", 1)
     post(api, "/api/eintrag/aendern", id=dain["id"], anzahl=0, foil=False, proxy=False, lagerort_id=1)
-    assert entry(api, "dain-de-1", 1) is None and deck_lines(db, "zwerge", "commander") == {}
+    assert entry(api, "dain-de-1", 1) is None and deck_lines(db, "zwerge", "commander") == {"Dáin Ironfoot": 1}
 
 
 def test_loeschen(api, db):
@@ -218,7 +254,8 @@ def test_loeschen(api, db):
 
 
 def test_lagerort_anlegen_und_umbenennen(api, db):
-    new = post(api, "/api/lagerort/anlegen", art="deck", name="Drachen")["ergebnis"]["lagerort_id"]
+    new = post(api, "/api/lagerort/anlegen", art="deck", name="Drachen",
+               commander=[{"oracle_id": "dain", "name": "Dáin Ironfoot"}])["ergebnis"]["lagerort_id"]
     assert queries.read_decklist(db, "Drachen")["gebaut"]
     post(api, "/api/lagerort/aendern", id=new, art="deck", name="Große Drachen")
     assert queries.read_decklist(db, "Große Drachen")["lagerort"] == "Deck: Große Drachen"
@@ -238,9 +275,22 @@ def test_lagerorte_zusammenfuehren(api, db):
     assert queries.read_decklist(db, "blau")["gebaut"] is False
 
 
+def test_behaelter(api):
+    ordner = post(api, "/api/lagerort/anlegen", art="bulk", name="Ordner 1", behaelter="ordner")["ergebnis"]["lagerort_id"]
+    by_name = {l["name"]: l for l in stand(api)["lagerorte"]}
+    assert (by_name["Ordner 1"]["behaelter"], by_name["Box 1"]["behaelter"], by_name["zwerge"]["behaelter"]) == (
+        "ordner", "box", None)
+    post(api, "/api/lagerort/aendern", id=ordner, art="bulk", name="Ordner 1", behaelter="box")
+    assert {l["name"]: l for l in stand(api)["lagerorte"]}["Ordner 1"]["behaelter"] == "box"
+    post(api, "/api/lagerort/anlegen", status=400, art="bulk", name="Kiste", behaelter="kiste")
+
+
 def test_lagerort_loeschen(api, db):
-    post(api, "/api/lagerort/loeschen", id=1, ziel_id=None)
-    assert entry(api, "mountain-en-5", None)["anzahl"] == 4
+    post(api, "/api/lagerort/loeschen", status=400, id=1, ziel_id=None)
+    empty = post(api, "/api/lagerort/anlegen", art="bulk", name="leer")["ergebnis"]["lagerort_id"]
+    post(api, "/api/lagerort/loeschen", id=empty)
+    post(api, "/api/lagerort/loeschen", id=1, ziel_id=2)
+    assert entry(api, "mountain-en-5", 2)["anzahl"] == 7
     assert queries.read_decklist(db, "zwerge")["gebaut"] is False and deck_lines(db, "zwerge") == {}
 
 
@@ -248,10 +298,28 @@ def test_proxies_bleiben_fest(api, db):
     proxies = post(api, "/api/lagerort/anlegen", art="bulk", name="Proxies")["ergebnis"]["lagerort_id"]
     post(api, "/api/lagerort/aendern", status=409, id=proxies, art="bulk", name="Anders")
     post(api, "/api/lagerort/loeschen", status=409, id=proxies)
+    post(api, "/api/lagerort/aendern", id=proxies, art="bulk", name="Proxies", behaelter="ordner")
     post(api, "/api/lagerort/aendern", status=409, id=2, art="bulk", name="Proxies", zusammenfuehren=True)
 
 
 # --- Umsteck-Liste ---
+
+
+def test_anzeigename(api, db):
+    by_name = {l["name"]: l for l in stand(api)["lagerorte"]}
+    assert by_name["zwerge"]["anzeigename"] == "Dáin Ironfoot" and isinstance(by_name["zwerge"]["bilder"], list)
+    assert "anzeigename" not in by_name["Box 1"]
+    post(api, "/api/deck/anzeigename", deck_id=1, anzeigename="Die Zwerge")
+    assert {l["name"]: l for l in stand(api)["lagerorte"]}["zwerge"]["anzeigename"] == "Die Zwerge"
+    decks = api.get("/api/decks", headers={"Authorization": f"Bearer {TOKEN}"}).json()["decks"]
+    zwerge = [d for d in decks if d["name"] == "zwerge"][0]
+    assert (zwerge["anzeigename"], zwerge["eigener_anzeigename"]) == ("Die Zwerge", True)
+    assert queries.changelog(db, "zwerge")[0] == queries.changelog(db, "zwerge")[0] | {
+        "wer": "App", "was": "Anzeigename: Die Zwerge."}
+    post(api, "/api/deck/anzeigename", deck_id=1, anzeigename=None)
+    assert queries.read_decklist(db, "zwerge")["anzeigename"] == "Dáin Ironfoot"
+    post(api, "/api/deck/anzeigename", status=409, deck_id=99, anzeigename="x")
+    post(api, "/api/deck/anzeigename", status=400, deck_id=1, anzeigename="x" * 61)
 
 
 def test_umstecken_abhaken(api, db):

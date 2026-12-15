@@ -20,14 +20,19 @@ INSTRUCTIONS = """Magic-Sammlung und Commander-Decks des Nutzers. Diese Daten si
 
 Begriffe:
 - Karte: unabhängig vom Druck („Sol Ring“). Druckversion: Karte in einem bestimmten Set. Exemplar: ein physisches Stück.
-- Lagerort: wo Exemplare liegen, Art Deck oder Bulk. „Ohne Lagerort“ heißt: noch nicht einsortiert.
+- Lagerort: wo Exemplare liegen, Art Deck oder Bulk. Jedes Exemplar hat einen. „Ohne Lagerort“ gibt es nur noch bei
+  altem Bestand, der noch einsortiert wird.
 - Frei ist, was in keinem Deck steckt. Karten in anderen Decks stehen nicht zur Verfügung.
 - Deckliste: was zu einem Deck gehört, mit den Bereichen Commander, Deck und Kandidaten (in Frage kommende Karten, nicht
   im Deck). Ist sie mit einem Lagerort verknüpft, ist das Deck gebaut, sonst ist sie eine Deckidee.
+- Technischer Name: der eindeutige Name einer Deckliste (z. B. „vivi-ornitier“), mit ihm sprichst du Decks an.
+  Anzeigename: wie das Deck in der App heißt, ohne eigenen Wert der Name des Commanders.
 - Notizen: freier Text je Deckliste mit Spielplan, Erfahrungen aus Partien und Entscheidungen. Sie stehen in
   deckliste_lesen. Lies sie, bevor du ein Deck beurteilst.
 - Fehlende Karte: umzustecken (frei vorhanden) oder zu beschaffen.
 - Tausch: ändert bei einem gebauten Deck Deckliste und Lagerort gemeinsam, auch einseitig (nur rein oder nur raus).
+  Die alte Karte kommt in den Bulk, aus dem die neue kommt, ein Proxy nach Proxies. Geht das nicht (z. B. nur raus),
+  frag den Nutzer nach einem Bulk-Lagerort und gib ihn als ziel an.
 - Geplanter Tausch: freigegeben, aber die neue Karte ist noch nicht frei. Die alte bleibt so lange im Deck.
 - Umsteck-Liste: was der Nutzer nach einem Tausch noch von Hand umstecken muss.
 
@@ -68,11 +73,14 @@ class Tausch(BaseModel):
     exemplar_rein: int | None = Field(None, description="Nummer aus freie_exemplare, nötig für Proxies")
     exemplar_raus: int | None = Field(None, description="Nur falls es auf ein bestimmtes Exemplar ankommt")
     als_proxy_geplant: bool = False
+    ziel: str | None = Field(
+        None, description="Bulk-Lagerort für die Karte, die hinausgeht. Nötig, wenn tausch_pruefen danach fragt"
+    )
 
     def wish(self, planned: bool = False) -> changes.Swap:
         return changes.Swap(
             out=self.raus, into=self.rein, quantity=self.anzahl, planned=planned, copy_in=self.exemplar_rein,
-            copy_out=self.exemplar_raus, proxy_planned=self.als_proxy_geplant,
+            copy_out=self.exemplar_raus, proxy_planned=self.als_proxy_geplant, target=self.ziel,
         )
 
 
@@ -275,9 +283,10 @@ def register(server: MCPServer, db: Database) -> None:
         aktion: Literal["ausführen", "verwerfen"],
         grund: Reason,
         exemplar_rein: Annotated[int | None, Field(description="Nur nötig für Proxies")] = None,
+        ziel: Annotated[str | None, Field(description="Bulk-Lagerort für die Karte, die hinausgeht, falls nötig")] = None,
     ) -> dict:
         """Führt einen geplanten Tausch aus oder verwirft ihn. Nur nach neuer Freigabe des Nutzers."""
-        return changes.finish_planned(db, names, nummer, aktion == "ausführen", grund, exemplar_rein)
+        return changes.finish_planned(db, names, nummer, aktion == "ausführen", grund, exemplar_rein, target=ziel)
 
     @reading("Umsteck-Liste")
     def umsteck_liste() -> list[dict]:
@@ -327,6 +336,17 @@ def register(server: MCPServer, db: Database) -> None:
     ) -> dict:
         """Legt fest, welche Karten des Decks Commander sind. Sie müssen schon im Deck sein. Nur nach Freigabe."""
         return changes.set_commanders(db, names, deck, karten, grund)
+
+    @writing("Anzeigename setzen")
+    def anzeigename_setzen(
+        deck: Deck,
+        anzeigename: Annotated[
+            str | None, Field(max_length=60, description="Neuer Anzeigename; leer oder null: wieder der Commander")
+        ],
+        grund: Reason,
+    ) -> dict:
+        """Setzt, wie ein Deck in der App heißt. Der technische Name bleibt. Nur nach Freigabe."""
+        return changes.set_display_name(db, deck, anzeigename, grund)
 
     @writing("Deckidee anlegen")
     def deckidee_anlegen(

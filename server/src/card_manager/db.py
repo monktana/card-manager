@@ -89,6 +89,11 @@ MIGRATIONS = [
         at TEXT NOT NULL, text TEXT NOT NULL
     );
     """,
+    """
+    ALTER TABLE decklists ADD COLUMN display_name TEXT;
+    ALTER TABLE locations ADD COLUMN container TEXT CHECK (container IN ('box', 'ordner'));
+    UPDATE locations SET container = 'box' WHERE kind = 'bulk';
+    """,
 ]
 
 

@@ -43,7 +43,7 @@ uv run uvicorn card_manager.app:from_env --factory
 
 ## API für die App
 
-Alle Pfade unter `/api`, mit `Authorization: Bearer <APP_TOKEN>`. `GET /api/stand` liefert Lagerorte, Einträge und die offene Umsteck-Liste. Änderungen sind `POST` mit JSON und dem Kopf `Idempotency-Key`. Sie antworten mit `ergebnis` und dem neuen `stand`, und dieselbe ID wird nur einmal gebucht: `scan`, `eintrag/aendern`, `verschieben`, `loeschen`, `lagerort/anlegen`, `lagerort/aendern`, `lagerort/loeschen`, `umstecken/abhaken`. Was die App in ein gebautes Deck bucht oder herausnimmt, ändert dessen Deckliste mit. Die Modelle stehen in `src/card_manager/api.py`.
+Alle Pfade unter `/api`, mit `Authorization: Bearer <APP_TOKEN>`. `GET /api/stand` liefert Lagerorte, Einträge und die offene Umsteck-Liste. Änderungen sind `POST` mit JSON und dem Kopf `Idempotency-Key`. Sie antworten mit `ergebnis` und dem neuen `stand`, und dieselbe ID wird nur einmal gebucht: `scan`, `eintrag/aendern`, `verschieben`, `loeschen`, `lagerort/anlegen`, `lagerort/aendern`, `lagerort/loeschen`, `umstecken/abhaken`, `deck/anzeigename`. Was die App in ein gebautes Deck bucht oder herausnimmt, ändert dessen Deckliste mit, nur den Commander nicht. Jede Buchung braucht einen Lagerort, eine Inventur zusätzlich `rest_nach` (Bulk), ein neues Deck einen oder zwei Commander. Die Modelle stehen in `src/card_manager/api.py`.
 
 ## Sammlung importieren
 

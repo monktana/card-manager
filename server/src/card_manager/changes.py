@@ -1,7 +1,8 @@
 """Alle Änderungen an Decklisten. Jede Funktion ist eine Transaktion: alles oder nichts.
 
 Bei einem gebauten Deck ändert ein Tausch Deckliste und Lagerort gemeinsam. Exemplare kommen nur
-aus Bulk oder „ohne Lagerort“, nie aus einem anderen Deck. Was hinausgeht, ist ohne Lagerort.
+aus Bulk (oder aus Altbestand ohne Lagerort), nie aus einem anderen Deck. Was hinausgeht, kommt in den Bulk,
+aus dem die neue Karte kommt, ein Proxy nach Proxies, sonst in das genannte Ziel.
 """
 
 import hashlib
@@ -17,6 +18,7 @@ from card_manager.names import CardNames, UnknownCard, fold
 from card_manager.queries import Copy, location_label
 
 AUTHOR = "Claude"
+PROXIES_NAME = "Proxies"
 REPEAT_WINDOW = timedelta(minutes=10)
 MAX_DECK_NAME = 60
 
@@ -27,6 +29,10 @@ class ChangeRejected(Exception):
 
 class NotFree(ChangeRejected):
     """Die neue Karte liegt nicht (oft genug) frei. Ein geplanter Tausch wäre möglich."""
+
+
+class NeedsTarget(ChangeRejected):
+    """Es ist unklar, in welchen Bulk die Karte kommt, die hinausgeht."""
 
 
 class _Rollback(Exception):
@@ -44,6 +50,7 @@ class Swap:
     copy_in: int | None = None
     copy_out: int | None = None
     proxy_planned: bool = False
+    target: str | None = None
 
 
 @dataclass(frozen=True)
@@ -97,6 +104,9 @@ def preview(db: Database, names: CardNames, deck_name: str, swaps: list[Swap]) -
                 except NotFree as error:
                     con.execute("ROLLBACK TO einzeln")
                     item |= {"ergebnis": "nur als geplanter Tausch möglich", "grund": str(error)}
+                except NeedsTarget as error:
+                    con.execute("ROLLBACK TO einzeln")
+                    item |= {"ergebnis": "möglich, braucht ein Ziel", "grund": str(error)}
                 except ChangeRejected as error:
                     con.execute("ROLLBACK TO einzeln")
                     item |= {"ergebnis": "nicht möglich", "grund": str(error)}
@@ -114,7 +124,7 @@ def preview(db: Database, names: CardNames, deck_name: str, swaps: list[Swap]) -
 
 def finish_planned(
     db: Database, names: CardNames, swap_id: int, execute: bool, reason: str,
-    copy_in: int | None = None, copy_out: int | None = None,
+    copy_in: int | None = None, copy_out: int | None = None, target: str | None = None,
 ) -> dict:
     """Führt einen geplanten Tausch aus oder verwirft ihn."""
     with db.transaction() as con:
@@ -128,7 +138,8 @@ def finish_planned(
         result = {"deck": deck["name"]}
         if execute:
             wish = Swap(
-                quantity=row["quantity"], copy_in=copy_in, copy_out=copy_out, proxy_planned=bool(row["proxy_planned"])
+                quantity=row["quantity"], copy_in=copy_in, copy_out=copy_out, proxy_planned=bool(row["proxy_planned"]),
+                target=target,
             )
             result["tausche"] = [_execute(con, deck, wish, cards, reason)]
         else:
@@ -155,7 +166,7 @@ def _execute(con: sqlite3.Connection, deck: sqlite3.Row, wish: Swap, cards: _Car
         if cards.out_id:
             outgoing = _pick_from_deck(con, deck, cards, wish)
         for copy, count in outgoing:
-            moves.append(_move(con, deck, copy, count, None))
+            moves.append(_move(con, deck, copy, count, _target(con, wish, copy, incoming)))
         for copy, count in incoming:
             moves.append(_move(con, deck, copy, count, deck["location_id"]))
 
@@ -280,6 +291,30 @@ def _pick_from_deck(con: sqlite3.Connection, deck: sqlite3.Row, cards: _Cards, w
     return _allocate(sorted(here, key=lambda c: (not c.proxy, c.foil, c.id)), wish.quantity, cards.out_name)
 
 
+def _target(con: sqlite3.Connection, wish: Swap, copy: Copy, incoming: list[tuple[Copy, int]]) -> int:
+    """Wohin eine Karte kommt, die das Deck verlässt."""
+    bulks = con.execute("SELECT id, name FROM locations WHERE kind = 'bulk' ORDER BY name").fetchall()
+    proxies = next((row["id"] for row in bulks if row["name"] == PROXIES_NAME), None)
+    if wish.target:
+        row = next((row for row in bulks if fold(row["name"]) == fold(wish.target)), None)
+        if row is None:
+            raise ChangeRejected(
+                f"Es gibt keinen Bulk-Lagerort „{wish.target}“. Es gibt: " + ", ".join(r["name"] for r in bulks)
+            )
+        if row["id"] == proxies and not copy.proxy:
+            raise ChangeRejected(f"{copy.name} ist eine echte Karte und gehört nicht nach Proxies.")
+        return row["id"]
+    if copy.proxy and proxies is not None:
+        return proxies
+    sources = {c.location_id for c, _ in incoming if c.kind == "bulk" and c.location_id != proxies}
+    if len(sources) == 1:
+        return sources.pop()
+    raise NeedsTarget(
+        f"Wohin kommt {copy.name}? Frag den Nutzer nach einem Bulk-Lagerort und gib ihn als ziel an. Es gibt: "
+        + ", ".join(r["name"] for r in bulks if r["id"] != proxies)
+    )
+
+
 def _allocate(copies: list[Copy], quantity: int, name: str) -> list[tuple[Copy, int]]:
     result = []
     for copy in copies:
@@ -292,7 +327,7 @@ def _allocate(copies: list[Copy], quantity: int, name: str) -> list[tuple[Copy, 
     return result
 
 
-def _move(con: sqlite3.Connection, deck: sqlite3.Row, copy: Copy, count: int, location_id: int | None) -> dict:
+def _move(con: sqlite3.Connection, deck: sqlite3.Row, copy: Copy, count: int, location_id: int) -> dict:
     """Verschiebt Exemplare und setzt sie auf die Umsteck-Liste."""
     # Frisch gelesen: Eine Bewegung davor im selben Tausch kann die Anzahl verändert haben.
     if count == con.execute("SELECT quantity FROM entries WHERE id = ?", (copy.id,)).fetchone()[0]:
@@ -306,7 +341,8 @@ def _move(con: sqlite3.Connection, deck: sqlite3.Row, copy: Copy, count: int, lo
                                      added_at = MIN(added_at, excluded.added_at)""",
         (copy.scryfall_id, copy.oracle_id, copy.name, copy.foil, copy.proxy, location_id, count, copy.added_at),
     )
-    target = _label(deck) if location_id is not None else queries.NO_LOCATION
+    kind, name = con.execute("SELECT kind, name FROM locations WHERE id = ?", (location_id,)).fetchone()
+    target = location_label(kind, name)
     con.execute(
         """INSERT INTO moves (decklist_id, name, printing, foil, proxy, quantity, source, target, created_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -450,6 +486,23 @@ def copy_decklist(db: Database, deck_name: str, new_name: str, reason: str) -> d
         )
         _log(con, deck, f"Kopie von {source['name']}. {reason}")
         return {"deck": deck["name"], "kopie_von": source["name"], **_after(con, deck)}
+
+
+def set_display_name(db: Database, deck_name: str, value: str | None, reason: str) -> dict:
+    with db.transaction() as con:
+        deck = _deck(con, deck_name)
+        text = apply_display_name(con, deck["id"], value)
+        _log(con, deck, f"{text} {reason}")
+        return {"deck": deck["name"], "anzeigename": queries.display_name(con, deck["id"])}
+
+
+def apply_display_name(con: sqlite3.Connection, decklist_id: int, value: str | None) -> str:
+    """Setzt den Anzeigenamen, leer heißt: wieder abgeleitet. Gibt den Text fürs Protokoll zurück."""
+    value = " ".join((value or "").split()) or None
+    if value is not None and len(value) > MAX_DECK_NAME:
+        raise ChangeRejected(f"Der Anzeigename darf höchstens {MAX_DECK_NAME} Zeichen lang sein.")
+    con.execute("UPDATE decklists SET display_name = ? WHERE id = ?", (value, decklist_id))
+    return f"Anzeigename: {value}." if value else "Anzeigename wieder vom Commander."
 
 
 MAX_NOTES = 30_000

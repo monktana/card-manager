@@ -1,7 +1,7 @@
 """Die schreibenden Werkzeuge: Tausch, Umsteck-Liste und Decklisten bearbeiten.
 
 Ausgangslage (conftest): „zwerge“ ist gebaut (1 Dáin, 4 Mountain). In Box 1 liegen 3 Mountain und 1 Sol Ring.
-Ohne Lagerort: 2 Sol Ring als Proxy und 1 Boros Charm in Foil. Counterspell steckt im Deck „blau“.
+Ohne Lagerort (Altbestand): 2 Sol Ring als Proxy und 1 Boros Charm in Foil. Counterspell steckt im Deck „blau“.
 """
 
 import sqlite3
@@ -12,7 +12,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from card_manager import changes, queries
 from card_manager import db as db_module
-from card_manager.changes import ChangeRejected, NewLine, NotFree, Swap
+from card_manager.changes import ChangeRejected, NeedsTarget, NewLine, NotFree, Swap
 from card_manager.db import Database
 
 
@@ -41,6 +41,11 @@ def lines(db, deck, section="deck"):
                WHERE d.name = ? AND n.section = ?""",
             (deck, section),
         )))
+
+
+def proxies_box(db):
+    with db.transaction() as con:
+        return con.execute("INSERT INTO locations (kind, name, container) VALUES ('bulk', 'Proxies', 'box')").lastrowid
 
 
 def total(db):
@@ -80,15 +85,18 @@ def test_karte_aus_bulk(db, swap):
     before = total(db)
     result = swap("Mountain", "Sol Ring")
     assert where(db, "ring") == {("zwerge", False): 1, (None, True): 2}
-    assert where(db, "mountain") == {("zwerge", False): 3, ("Box 1", False): 3, (None, False): 1}
+    assert where(db, "mountain") == {("zwerge", False): 3, ("Box 1", False): 4}, "an den Platz der neuen Karte"
     assert lines(db, "zwerge") == {"mountain": 3, "ring": 1}
     assert lines(db, "zwerge", "kandidaten") == {}, "wer ins Deck kommt, ist kein Kandidat mehr"
     assert result["karten_im_deck_danach"] == 5 and total(db) == before
 
 
 def test_karte_ohne_lagerort(db, swap):
-    result = swap("Mountain", "Boros Charm")
+    with pytest.raises(NeedsTarget, match="Wohin kommt Mountain.*Box 1"):
+        swap("Mountain", "Boros Charm")
+    result = swap("Mountain", "Boros Charm", target="box 1")
     assert where(db, "boros") == {("zwerge", False): 1}
+    assert where(db, "mountain")["Box 1", False] == 4
     assert result["tausche"][0]["umstecken"][1] == {
         "karte": "Boros Charm", "anzahl": 1, "druck": "TST 2 en", "von": "Ohne Lagerort", "nach": "Deck: zwerge",
         "foil": True,
@@ -122,7 +130,7 @@ def test_exemplar_aus_anderem_deck_geht_auch_nicht_mit_nummer(db, swap):
 def test_mehrere_druckversionen_lose_und_normale_zuerst(db, swap):
     add(db, "ring-en-foil", "ring", "Sol Ring", foil=1)
     add(db, "ring-de", "ring", "Sol Ring")
-    swap("Mountain", "Sol Ring")
+    swap("Mountain", "Sol Ring", target="Box 1")
     with db.transaction() as con:
         [row] = con.execute("SELECT scryfall_id FROM entries WHERE oracle_id = 'ring' AND location_id = 1").fetchall()
     assert row[0] == "ring-de"
@@ -130,7 +138,7 @@ def test_mehrere_druckversionen_lose_und_normale_zuerst(db, swap):
 
 def test_bestimmte_druckversion(db, swap):
     number = add(db, "ring-en-foil", "ring", "Sol Ring", foil=1)
-    result = swap("Mountain", "Sol Ring", copy_in=number)
+    result = swap("Mountain", "Sol Ring", copy_in=number, target="Box 1")
     assert result["tausche"][0]["umstecken"][1]["foil"] is True
 
 
@@ -139,8 +147,8 @@ def test_standardlaender_mehrfach(db, swap):
     swap(None, "Mountain", quantity=3)
     assert where(db, "mountain") == {("zwerge", False): 7}
     assert lines(db, "zwerge") == {"mountain": 7}
-    swap("Mountain", None, quantity=5)
-    assert where(db, "mountain") == {("zwerge", False): 2, (None, False): 5}
+    swap("Mountain", None, quantity=5, target="Box 1")
+    assert where(db, "mountain") == {("zwerge", False): 2, ("Box 1", False): 5}
     assert lines(db, "zwerge") == {"mountain": 2} and total(db) == before
 
 
@@ -162,7 +170,7 @@ def test_gleiche_karte_gegen_anderes_exemplar(db, swap, loose):
     if loose:
         add(db, "mountain-en-5", "mountain", "Mountain", quantity=loose)
     before = total(db)
-    swap("Mountain", "Mountain", quantity=2)
+    swap("Mountain", "Mountain", quantity=2, target="Box 1")
     assert total(db) == before and where(db, "mountain")["zwerge", False] == 4
     assert lines(db, "zwerge") == {"mountain": 4}
 
@@ -172,8 +180,18 @@ def test_gleiche_karte_gegen_anderes_exemplar(db, swap, loose):
 
 def test_nur_hinein_und_nur_hinaus(db, swap):
     assert swap(None, "Sol Ring")["karten_im_deck_danach"] == 6
-    assert swap("Sol Ring", None)["karten_im_deck_danach"] == 5
-    assert where(db, "ring")[None, False] == 1, "hinaus heißt ohne Lagerort, nicht zurück in die Box"
+    with pytest.raises(NeedsTarget):
+        swap("Sol Ring", None)
+    assert swap("Sol Ring", None, target="Box 1")["karten_im_deck_danach"] == 5
+    assert where(db, "ring")["Box 1", False] == 1
+
+
+def test_ziel_muss_ein_bulk_sein(db, swap):
+    with pytest.raises(ChangeRejected, match="keinen Bulk-Lagerort „zwerge“"):
+        swap("Mountain", None, target="zwerge")
+    proxies_box(db)
+    with pytest.raises(ChangeRejected, match="echte Karte"):
+        swap("Mountain", None, target="Proxies")
 
 
 def test_deckidee_braucht_keine_exemplare(db, swap):
@@ -212,7 +230,7 @@ def test_leerer_tausch(swap):
 
 
 def test_hinweise_verhindern_nichts(db, swap):
-    assert "Farbidentität" in swap("Mountain", "Boros Charm")["tausche"][0]["hinweise"][0]
+    assert "Farbidentität" in swap("Mountain", "Boros Charm", target="Box 1")["tausche"][0]["hinweise"][0]
     add(db, "dain-en-1", "dain", "Dáin Ironfoot")
     assert "wäre dann 2x im Deck, erlaubt ist 1x" in swap(None, "Dáin Ironfoot")["tausche"][0]["hinweise"][0]
 
@@ -258,7 +276,7 @@ def test_nach_einer_weile_geht_derselbe_tausch_wieder(db, swap):
 def test_gescheiterter_tausch_zaehlt_nicht_als_aufruf(db, swap):
     with pytest.raises(NotFree):
         swap("Mountain", "Counterspell")
-    add(db, "counter-en-3", "counter", "Counterspell")
+    add(db, "counter-en-3", "counter", "Counterspell", location=2)
     swap("Mountain", "Counterspell")
 
 
@@ -277,6 +295,11 @@ def test_vorschau_zeigt_die_auswahl(preview):
     result = preview("Mountain", "Sol Ring")
     assert [c.get("proxy", False) for c in result["freie_exemplare"]].count(True) == 1
     assert result["umstecken"][1]["von"] == "Bulk: Box 1"
+
+
+def test_vorschau_fragt_nach_dem_ziel(preview):
+    result = preview("Mountain", None)
+    assert result["ergebnis"] == "möglich, braucht ein Ziel" and "Box 1" in result["grund"]
 
 
 def test_vorschau_unmoeglich(preview):
@@ -312,8 +335,11 @@ def test_proxy_nur_ausdruecklich(db, swap, preview, only_proxies):
     assert preview("Mountain", "Sol Ring")["ergebnis"] == "nur als geplanter Tausch möglich"
     with pytest.raises(NotFree, match=f"nur als Proxy frei.*{only_proxies}"):
         swap("Mountain", "Sol Ring")
-    assert preview("Mountain", "Sol Ring", copy_in=only_proxies)["ergebnis"] == "sofort möglich, mit Proxy"
-    swap("Mountain", "Sol Ring", copy_in=only_proxies)
+    assert preview("Mountain", "Sol Ring", copy_in=only_proxies)["ergebnis"] == "möglich, braucht ein Ziel"
+    assert preview("Mountain", "Sol Ring", copy_in=only_proxies, target="Box 1")["ergebnis"] == "sofort möglich, mit Proxy"
+    with pytest.raises(NeedsTarget):
+        swap("Mountain", "Sol Ring", copy_in=only_proxies)
+    swap("Mountain", "Sol Ring", copy_in=only_proxies, target="Box 1")
     assert where(db, "ring") == {("zwerge", True): 1, (None, True): 1}
     [ring] = [c for c in queries.read_decklist(db, "zwerge")["deck"] if c["name"] == "Sol Ring"]
     assert ring["als_proxy_geplant"] is True
@@ -323,8 +349,9 @@ def test_proxy_geht_zuerst_hinaus(db, swap):
     add(db, "mountain-en-5", "mountain", "Mountain", location=1, proxy=1)
     with db.transaction() as con:
         con.execute("UPDATE decklist_lines SET quantity = 5 WHERE decklist_id = 1 AND oracle_id = 'mountain'")
+    proxies_box(db)
     swap("Mountain", None)
-    assert where(db, "mountain")[None, True] == 1
+    assert where(db, "mountain")["Proxies", True] == 1, "ein Proxy geht von selbst nach Proxies"
 
 
 # --- Geplanter Tausch ---
@@ -354,7 +381,9 @@ def test_wird_moeglich_aber_nicht_von_selbst_ausgefuehrt(db, names, planned):
 
 def test_zweimal_abschliessen(db, names, planned):
     add(db, "counter-en-3", "counter", "Counterspell", quantity=2)
-    changes.finish_planned(db, names, planned, True, "Test")
+    with pytest.raises(NeedsTarget):
+        changes.finish_planned(db, names, planned, True, "Test")
+    changes.finish_planned(db, names, planned, True, "Test", target="Box 1")
     with pytest.raises(ChangeRejected, match="schon abgeschlossen"):
         changes.finish_planned(db, names, planned, True, "Test")
 
@@ -395,7 +424,8 @@ def test_planen_nur_bei_gebauten_decks(swap):
 def test_umsteck_liste(db, swap):
     swap("Mountain", "Sol Ring")
     out, into = queries.move_list(db)
-    assert (out["karte"], out["von"], out["nach"]) == ("Mountain", "Deck: zwerge", "Ohne Lagerort")
+    assert (out["karte"], out["von"], out["nach"]) == ("Mountain", "Deck: zwerge", "Bulk: Box 1")
+    assert out["deck_anzeigename"] == "Dáin Ironfoot"
     assert (into["karte"], into["von"], into["nach"]) == ("Sol Ring", "Bulk: Box 1", "Deck: zwerge")
     assert changes.check_off(db, [out["nummer"]]) == {"abgehakt": 1, "noch_offen": 1}
     assert queries.move_list(db) == [into]
@@ -577,3 +607,25 @@ def test_migration_behaelt_die_daten(tmp_path, monkeypatch):
         assert con.execute("SELECT COUNT(*) FROM swaps").fetchone()[0] == 0
         with pytest.raises(sqlite3.IntegrityError):
             con.execute("INSERT INTO moves (decklist_id, name) VALUES (1, 'x')")
+
+
+# --- Anzeigename ---
+
+
+def test_anzeigename(db):
+    assert queries.read_decklist(db, "zwerge")["anzeigename"] == "Dáin Ironfoot", "ohne eigenen: der Commander"
+    assert queries.read_decklist(db, "idee")["anzeigename"] == "idee", "ohne Commander: der technische Name"
+    changes.set_display_name(db, "zwerge", "  Die   Zwerge ", "Wunsch")
+    [deck] = [d for d in queries.list_decklists(db) if d["name"] == "zwerge"]
+    assert deck["anzeigename"] == "Die Zwerge"
+    assert queries.changelog(db, "zwerge")[0]["was"] == "Anzeigename: Die Zwerge. Wunsch"
+    changes.set_display_name(db, "zwerge", "", "zurück")
+    assert queries.read_decklist(db, "zwerge")["anzeigename"] == "Dáin Ironfoot"
+    with pytest.raises(ChangeRejected, match="höchstens 60"):
+        changes.set_display_name(db, "zwerge", "x" * 61, "zu lang")
+
+
+def test_anzeigename_bei_zwei_commandern(db, names):
+    changes.swap(db, names, "idee", [Swap(None, "Dáin Ironfoot")], "Test")
+    changes.set_commanders(db, names, "idee", ["Sol Ring", "Dáin Ironfoot"], "Test")
+    assert queries.read_decklist(db, "idee")["anzeigename"] == "Dáin Ironfoot + Sol Ring"

@@ -71,6 +71,18 @@ def location_label(kind: str | None, name: str | None) -> str:
     return f"{kind.capitalize()}: {name}" if kind else NO_LOCATION
 
 
+def display_name(con: sqlite3.Connection, decklist_id: int) -> str:
+    """Der gesetzte Anzeigename, sonst die Commander („A + B“), sonst der technische Name."""
+    name, own = con.execute("SELECT name, display_name FROM decklists WHERE id = ?", (decklist_id,)).fetchone()
+    if own:
+        return own
+    commanders = [row[0] for row in con.execute(
+        "SELECT name FROM decklist_lines WHERE decklist_id = ? AND section = 'commander' ORDER BY name",
+        (decklist_id,),
+    )]
+    return " + ".join(commanders) or name
+
+
 def copies(con: sqlite3.Connection, oracle_ids: list[str] | None = None) -> list[Copy]:
     """Alle Exemplare oder nur die zu bestimmten Karten."""
     where = "WHERE e.oracle_id IN (SELECT value FROM json_each(?))" if oracle_ids is not None else ""
@@ -469,14 +481,15 @@ def planned_swaps(con: sqlite3.Connection, decklist_id: int) -> list[dict]:
 def open_moves(con: sqlite3.Connection, decklist_id: int | None = None) -> list[dict]:
     """Was physisch noch umgesteckt werden muss."""
     rows = con.execute(
-        """SELECT m.*, d.name AS deck FROM moves m JOIN decklists d ON d.id = m.decklist_id
+        """SELECT m.*, d.name AS deck, d.id AS deck_id FROM moves m JOIN decklists d ON d.id = m.decklist_id
            WHERE m.done_at IS NULL AND (?1 IS NULL OR m.decklist_id = ?1) ORDER BY m.id""",
         (decklist_id,),
     ).fetchall()
     result = []
     for row in rows:
         item = {
-            "nummer": row["id"], "deck": row["deck"], "karte": row["name"], "anzahl": row["quantity"],
+            "nummer": row["id"], "deck": row["deck"], "deck_anzeigename": display_name(con, row["deck_id"]),
+            "karte": row["name"], "anzahl": row["quantity"],
             "druck": row["printing"], "von": row["source"], "nach": row["target"],
         }
         result.append(item | {key: True for key in ("foil", "proxy") if row[key]})
@@ -497,6 +510,7 @@ def list_decklists(db: Database) -> list[dict]:
             missing, _ = _compare(con, deck, lines)
             result.append({
                 "name": name,
+                "anzeigename": display_name(con, deck["id"]),
                 "gebaut": deck["location_id"] is not None,
                 "commander": [line["name"] for line in lines if line["section"] == "commander"],
                 "karten": sum(line["quantity"] for line in lines if line["section"] != "kandidaten"),
@@ -518,6 +532,7 @@ def read_decklist(db: Database, name: str, with_text: bool = False) -> dict:
         owned = copies(con, candidates)
         planned = planned_swaps(con, deck["id"])
         moves = open_moves(con, deck["id"])
+        shown = display_name(con, deck["id"])
 
     def entry(line: sqlite3.Row) -> dict:
         item = {"anzahl": line["quantity"], **brief(_data(line), with_text)}
@@ -542,6 +557,7 @@ def read_decklist(db: Database, name: str, with_text: bool = False) -> dict:
     notes += deck_problems([(line["name"], line["section"], line["quantity"], _data(line)) for line in lines])
     return {
         "name": deck["name"],
+        "anzeigename": shown,
         "gebaut": deck["location_id"] is not None,
         "lagerort": location_label(deck["kind"], deck["location_name"]) if deck["location_id"] is not None else None,
         "karten": count,

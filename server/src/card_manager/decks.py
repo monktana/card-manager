@@ -11,7 +11,7 @@ CHANGELOG_LIMIT = 100
 def all_decks(db: Database) -> list[dict]:
     with db.transaction() as con:
         rows = con.execute(
-            """SELECT d.id, d.name, d.location_id, d.notes, l.kind, l.name AS location_name FROM decklists d
+            """SELECT d.id, d.name, d.display_name, d.location_id, d.notes, l.kind, l.name AS location_name FROM decklists d
                LEFT JOIN locations l ON l.id = d.location_id ORDER BY d.name"""
         ).fetchall()
         return [_deck(con, row) for row in rows]
@@ -20,7 +20,7 @@ def all_decks(db: Database) -> list[dict]:
 def _deck(con: sqlite3.Connection, deck: sqlite3.Row) -> dict:
     lines = queries._lines(con, deck["id"])
     missing, extra = queries._compare(con, deck, lines)
-    images = _images(con, deck, [line["oracle_id"] for line in lines])
+    pictures = images(con, deck, [line["oracle_id"] for line in lines])
     in_deck = [line for line in lines if line["section"] != "kandidaten"]
     count = sum(line["quantity"] for line in in_deck)
 
@@ -40,12 +40,14 @@ def _deck(con: sqlite3.Connection, deck: sqlite3.Row) -> dict:
     return {
         "id": deck["id"],
         "name": deck["name"],
+        "anzeigename": queries.display_name(con, deck["id"]),
+        "eigener_anzeigename": deck["display_name"] is not None,
         "gebaut": deck["location_id"] is not None,
         "lagerort_id": deck["location_id"],
         "karten": count,
         "hinweise": notes,
         "notizen": deck["notes"],
-        "zeilen": [_line(line, images.get(line["oracle_id"])) for line in lines],
+        "zeilen": [_line(line, pictures.get(line["oracle_id"])) for line in lines],
         "fehlende_karten": missing,
         "ueberzaehlig_im_lagerort": extra,
         "geplante_tausche": queries.planned_swaps(con, deck["id"]),
@@ -76,9 +78,9 @@ def _line(line: sqlite3.Row, image: str | None) -> dict:
     }
 
 
-def _images(con: sqlite3.Connection, deck: sqlite3.Row, oracle_ids: list[str]) -> dict[str, str]:
+def images(con: sqlite3.Connection, deck: sqlite3.Row, oracle_ids: list[str]) -> dict[str, str]:
     """Bild je Karte: das eigene Exemplar im Lagerort des Decks, sonst der neueste englische Druck."""
-    images: dict[str, str] = {}
+    found: dict[str, str] = {}
     if deck["location_id"] is not None:
         for oracle_id, image in con.execute(
             """SELECT e.oracle_id, COALESCE(p.image_url, c.image_url) FROM entries e
@@ -88,13 +90,13 @@ def _images(con: sqlite3.Connection, deck: sqlite3.Row, oracle_ids: list[str]) -
             (deck["location_id"],),
         ):
             if image:
-                images.setdefault(oracle_id, image)
-    for oracle_id in set(oracle_ids) - set(images):
+                found.setdefault(oracle_id, image)
+    for oracle_id in set(oracle_ids) - set(found):
         row = con.execute(
             """SELECT image_url FROM cards.printings WHERE oracle_id = ? AND image_url IS NOT NULL
                ORDER BY lang = 'en' DESC, released_at DESC LIMIT 1""",
             (oracle_id,),
         ).fetchone()
         if row:
-            images[oracle_id] = row[0]
-    return images
+            found[oracle_id] = row[0]
+    return found
