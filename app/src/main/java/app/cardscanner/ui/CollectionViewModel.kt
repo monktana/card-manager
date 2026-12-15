@@ -12,6 +12,7 @@ import app.cardscanner.data.CollectionItem
 import app.cardscanner.data.CollectionQuery
 import app.cardscanner.data.SortOrder
 import app.cardscanner.data.CollectionRepository
+import app.cardscanner.data.Container
 import app.cardscanner.data.EntryWithLocation
 import app.cardscanner.data.LocationKind
 import app.cardscanner.data.ScanUpload
@@ -173,9 +174,9 @@ class CollectionViewModel(
     val locationStats = repository.locationStats
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun createLocation(kind: LocationKind, name: String) {
+    fun createBulk(name: String, container: Container) {
         if (name.isBlank()) return
-        act(onError = { notice.value = it }) { repository.location(kind, name) }
+        act(onError = { notice.value = it }) { repository.location(LocationKind.BULK, name, container) }
     }
 
     /** Benennt um; gibt es den Namen schon, kommt [onConflict], erst mit merge = true wird zusammengeführt. */
@@ -184,13 +185,14 @@ class CollectionViewModel(
         kind: LocationKind,
         name: String,
         merge: Boolean,
+        container: Container?,
         onConflict: (StorageLocation) -> Unit,
         onReserved: () -> Unit,
         onDone: () -> Unit,
     ) {
         if (name.isBlank()) return
         act(onError = { notice.value = it; onDone() }) {
-            when (val result = repository.renameLocation(id, kind, name, merge)) {
+            when (val result = repository.renameLocation(id, kind, name, merge, container)) {
                 CollectionRepository.RenameResult.Done -> onDone()
                 is CollectionRepository.RenameResult.Conflict -> onConflict(result.existing)
                 CollectionRepository.RenameResult.Reserved -> onReserved()
@@ -201,6 +203,13 @@ class CollectionViewModel(
     fun deleteLocation(id: Long, target: StorageLocation?, onDone: () -> Unit) =
         act(onError = { notice.value = it; onDone() }) {
             repository.deleteLocation(id, target?.id)
+            onDone()
+        }
+
+    /** Anzeigename eines Decks; leer: wieder vom Commander. */
+    fun setDisplayName(deckId: Long, name: String, onDone: () -> Unit) =
+        act(onError = { notice.value = it; onDone() }) {
+            repository.setDisplayName(deckId, name)
             onDone()
         }
 

@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,7 +41,7 @@ class MigrationTest {
 
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .build()
         try {
             val entry = db.collectionDao().observeEntries().first().single()
@@ -79,5 +80,21 @@ class MigrationTest {
         helper.createDatabase(dbName, 5).close()
         // Prüft das Schema gegen 6.json.
         helper.runMigrationsAndValidate(dbName, 6, true, AppDatabase.MIGRATION_5_6).close()
+    }
+
+    @Test
+    fun version6Nach7ErgaenztLagerorte() {
+        helper.createDatabase(dbName, 6).apply {
+            execSQL("INSERT INTO locations (id, kind, name) VALUES (1, 'BULK', 'Box 1')")
+            close()
+        }
+        // Prüft das Schema gegen 7.json; vorhandene Lagerorte haben danach noch keinen Behälter.
+        helper.runMigrationsAndValidate(dbName, 7, true, AppDatabase.MIGRATION_6_7).apply {
+            query("SELECT container, displayName, images FROM locations WHERE id = 1").use {
+                it.moveToFirst()
+                assertTrue(it.isNull(0) && it.isNull(1) && it.isNull(2))
+            }
+            close()
+        }
     }
 }

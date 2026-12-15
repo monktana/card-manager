@@ -120,7 +120,7 @@ class CollectionQueryTest {
     }
 
     private fun deck(name: String, built: Boolean, vararg lines: Pair<String, Section>) = Deck(
-        id = name.hashCode().toLong(), name = name, built = built, locationId = null, cardCount = 0, hints = emptyList(),
+        id = name.hashCode().toLong(), name = name, displayName = name, ownDisplayName = false, built = built, locationId = null, cardCount = 0, hints = emptyList(),
         notes = "", surplus = emptyList(), missing = emptyList(), plannedSwaps = emptyList(), moves = emptyList(), log = emptyList(),
         analysis = DeckAnalysis(0, 0, 0.0, emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
         lines = lines.map { (oid, section) ->

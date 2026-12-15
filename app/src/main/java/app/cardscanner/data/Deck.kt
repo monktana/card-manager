@@ -7,7 +7,12 @@ import org.json.JSONObject
 /** Eine Deckliste, wie der Server sie unter `/api/decks` liefert. Die App ändert daran nichts. */
 data class Deck(
     val id: Long,
+    /** Technischer Name, z. B. „vivi-ornitier“. */
     val name: String,
+    /** Wie das Deck in der App heißt: selbst gesetzt oder der Commander. */
+    val displayName: String,
+    /** Der Anzeigename ist selbst gesetzt, nicht vom Commander abgeleitet. */
+    val ownDisplayName: Boolean,
     /** Mit einem Lagerort verknüpft; sonst eine Deckidee. */
     val built: Boolean,
     /** Lagerort eines gebauten Decks. */
@@ -40,6 +45,8 @@ data class Deck(
         fun parse(json: JSONObject) = Deck(
             id = json.getLong("id"),
             name = json.getString("name"),
+            displayName = json.optString("anzeigename").ifEmpty { json.getString("name") },
+            ownDisplayName = json.optBoolean("eigener_anzeigename"),
             built = json.getBoolean("gebaut"),
             locationId = if (json.isNull("lagerort_id")) null else json.getLong("lagerort_id"),
             cardCount = json.getInt("karten"),

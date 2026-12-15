@@ -38,7 +38,7 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/`. Seit der U
 - **App als Client:** Room ist nur noch lokale Kopie. Ansehen geht offline, Bearbeiten nur online. Die Scan-Erkennung fragt weiter direkt bei Scryfall an, Scans warten bei fehlendem Netz in einer Warteschlange.
 - **Kartendaten** kommen täglich aus den Scryfall-Bulk-Daten auf dem Server, nicht mehr vom Eintrag.
 - **Decklisten** verweisen auf Karten (Oracle), nicht auf Druckversionen. Bereiche: Commander, Deck, Kandidaten. Dazu je Zeile eine freie Kategorie und „als Proxy geplant“. Varianten sind Kopien.
-- **Tausch:** Bei gebauten Decks ändern sich Deckliste und Lagerort gemeinsam. Das neue Exemplar kommt nur aus Bulk oder „ohne Lagerort“, nie aus einem anderen Deck. Proxies sind erlaubt und im Vorschlag gekennzeichnet. Ein Tausch darf auch einseitig sein (nur rein oder nur raus), z. B. bei unvollständigen Decks. Die alte Karte geht nach „ohne Lagerort“; *Aus Decks* entfällt. Die Datenbank ändert sich sofort, die Umsteck-Liste in der App zeigt, was physisch noch zu tun ist.
+- **Tausch:** Bei gebauten Decks ändern sich Deckliste und Lagerort gemeinsam. Das neue Exemplar kommt nur aus Bulk oder „ohne Lagerort“, nie aus einem anderen Deck. Proxies sind erlaubt und im Vorschlag gekennzeichnet. Ein Tausch darf auch einseitig sein (nur rein oder nur raus), z. B. bei unvollständigen Decks. Die alte Karte geht in den Bulk, aus dem die neue kommt, ein Proxy nach *Proxies*, sonst in ein Ziel, nach dem Claude fragt (seit v3, siehe unten). Die Datenbank ändert sich sofort, die Umsteck-Liste in der App zeigt, was physisch noch zu tun ist.
 - **Geplanter Tausch:** Ist die neue Karte nicht frei, bleibt die alte im Deck. Er wird nie automatisch ausgeführt.
 - **Freigabe:** Claude schreibt erst nach Zustimmung des Nutzers im Chat. Zusätzlich stehen die schreibenden Werkzeuge in claude.ai auf „Immer fragen“ (nicht „Genehmigung erforderlich“, das überspringt der Auto-Modus). Claude ändert Lagerorte nur über einen Tausch.
 - **Inventur** (Deck mit „Ersetzen“ neu scannen): Der Scan gewinnt, die Deckliste wird angepasst und die Änderung protokolliert. Kandidaten und geplante Tausche bleiben.
@@ -58,7 +58,15 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/`. Seit der U
 - **Kartendetail:** Bild, Text EN/DE, Preis, eigene Exemplare mit Lagerort, Decklisten.
 - **Anpassungen (14.12.2026):** Reiter Sammlung, Decks, Scannen, Umstecken. Kartenvorschauen zeigen nur das Artwork (Scryfall `art_crop`). Deck-Kacheln mit Commander-Artwork, Name oben, Farbidentität unten rechts. Kartendetail mit Sprachwahl English/Deutsch für Name und Text (bleibt gespeichert). Die Schnellsuche ignoriert Akzente und sucht ohne genaue Treffer ähnliche Namen. Manakosten, Farbidentität und Symbole im Kartentext als offizielle Scryfall-Symbole (SVG, vorab in den Bild-Cache geladen). Schriftgrößen: Titel `titleLarge`, Überschrift `titleMedium`, Text `bodyLarge`, Nebeninfo `bodyMedium`, Klein `bodySmall`; keine festen `sp`-Werte.
 
-**Stand und offene Punkte:** `docs/plan-v2.md`, Abschnitt „Nach v2“. Server 0.10.0.
+**v3 (beschlossen 15.12.2026, siehe `docs/plan-v3.md`):**
+- **Jedes Exemplar hat einen Lagerort** (`docs/adr/0002-jedes-exemplar-hat-einen-lagerort.md`). „Ohne Lagerort“ gibt es nur noch als Altbestand, der einsortiert wird. Inventur fragt nach einem Bulk für die übrigen Karten, Löschen eines vollen Lagerorts braucht ein Ziel, Scan-Start einen Lagerort.
+- **Anzeigename** je Deckliste, ohne eigenen Wert der Commander (englisch, Partner „A + B“). Die App zeigt ihn überall statt des technischen Namens, Export und MCP bleiben technisch. Ändern in der App (Stift im Deck-Detail, langes Drücken auf die Kachel) und per `anzeigename_setzen`.
+- **Behälter** (Box/Ordner) je Bulk-Lagerort.
+- **Lagerort-Auswahl** im Vollbild mit Suche und Kacheln, erst Bulk, dann Decks. Bilder: Commander-Artwork, sonst Platzhalter Box oder Ordner. Ein neues Deck entsteht in der App nur mit Commander.
+- **Commander-Zeile geschützt:** Buchungen der App nehmen nie den Commander aus der Deckliste, ein fehlendes Exemplar ist dann eine fehlende Karte.
+- **Neues App-Logo:** offene Deckbox mit drei gefächerten Karten.
+
+**Stand und offene Punkte:** `docs/plan-v3.md`. Server 0.11.0.
 
 **Nicht geplant:** Preisverlauf, Combos, Bracket-Prüfung, Starthand-Simulation, Web-Oberfläche, Handel, mehrere Nutzer, Zustand von Karten.
 

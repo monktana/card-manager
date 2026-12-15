@@ -1,49 +1,48 @@
 package app.cardscanner.ui
 
 import app.cardscanner.data.CollectionRepository
+import app.cardscanner.data.Container
 import app.cardscanner.data.LocationKind
 import app.cardscanner.data.StorageLocation
 
-/** Auswahl im Lagerort-Dialog. Neue Lagerorte werden erst beim Speichern angelegt. */
+/**
+ * Auswahl im Lagerort-Dialog. Jedes Exemplar hat einen Lagerort, „ohne Lagerort“ gibt es nicht mehr.
+ * Neue Bulk-Lagerorte werden erst beim Speichern angelegt, neue Decks sofort (mit Commander).
+ */
 sealed interface LocationChoice {
     val label: String
 
     /** Der feste Lagerort „Bulk: Proxies“ (vorhanden oder gerade neu getippt). */
     val isProxies: Boolean
         get() = when (this) {
-            None -> false
             is Existing -> location.isProxies
-            is New -> StorageLocation(kind = kind, name = name.trim()).isProxies
+            is New -> StorageLocation(kind = LocationKind.BULK, name = name.trim()).isProxies
         }
-
-    data object None : LocationChoice {
-        override val label = "Ohne Lagerort"
-    }
 
     data class Existing(val location: StorageLocation) : LocationChoice {
         override val label get() = location.label
     }
 
-    data class New(val kind: LocationKind, val name: String) : LocationChoice {
-        override val label get() = "${kind.label}: ${name.trim()}"
+    /** Ein neuer Bulk-Lagerort. */
+    data class New(val name: String, val container: Container) : LocationChoice {
+        override val label get() = "${LocationKind.BULK.label}: ${name.trim()}"
     }
 
     companion object {
-        fun of(location: StorageLocation?): LocationChoice = location?.let(::Existing) ?: None
+        /** Altbestand ohne Lagerort hat keine Auswahl. */
+        fun of(location: StorageLocation?): LocationChoice? = location?.let(::Existing)
     }
 }
 
 /** ID des Lagerorts; ein neuer wird dafür auf dem Server angelegt. */
-suspend fun CollectionRepository.resolve(choice: LocationChoice): Long? = when (choice) {
-    LocationChoice.None -> null
+suspend fun CollectionRepository.resolve(choice: LocationChoice): Long = when (choice) {
     is LocationChoice.Existing -> choice.location.id
-    is LocationChoice.New -> location(choice.kind, choice.name)
+    is LocationChoice.New -> location(LocationKind.BULK, choice.name, choice.container)
 }
 
 /** Ziel für eine Buchung, ohne den Lagerort vorher anzulegen. */
-val LocationChoice.target: CollectionRepository.Target?
+val LocationChoice.target: CollectionRepository.Target
     get() = when (this) {
-        LocationChoice.None -> null
         is LocationChoice.Existing -> CollectionRepository.Target(location.kind, location.name)
-        is LocationChoice.New -> CollectionRepository.Target(kind, name.trim())
+        is LocationChoice.New -> CollectionRepository.Target(LocationKind.BULK, name.trim(), container)
     }

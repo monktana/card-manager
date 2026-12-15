@@ -20,8 +20,8 @@ Ein physisches Stück einer Druckversion. Die Anzahl zählt Exemplare.
 Wo Exemplare physisch liegen. Hat eine Art (Deck oder Bulk) und einen Namen. Im Export wird er zur Gruppe (`#! Deck: vivi-ornitier`).
 
 **Ohne Lagerort**:
-Zustand von Exemplaren, die noch nicht einsortiert sind, etwa weil sie gerade aus einem Deck gekommen sind. Sie bleiben dort, bis der Nutzer sie einem Bulk-Lagerort zuordnet.
-_Vermeiden_: Aus Decks, Eingang
+Kein gültiger Zustand mehr: Jedes Exemplar hat einen Lagerort. Alte Einträge ohne Lagerort werden einsortiert und dürfen nicht neu entstehen.
+_Vermeiden_: Aus Decks, Eingang, Unsortiert
 
 **Deck**:
 Lagerort-Art für ein gebautes Deck. Sagt nur, wo Exemplare liegen, nicht, welche Karten zum Deck gehören (das ist die Deckliste).
@@ -29,6 +29,14 @@ Lagerort-Art für ein gebautes Deck. Sagt nur, wo Exemplare liegen, nicht, welch
 **Deckliste**:
 Welche Karten zu einem Deck gehören sollen, unabhängig davon, ob der Nutzer sie besitzt. Kann mit einem Lagerort der Art Deck verknüpft sein. Was in der Deckliste steht, aber nicht im Lagerort liegt, fehlt noch.
 _Vermeiden_: Deck (für diese Bedeutung), Aufbau
+
+**Technischer Name**:
+Eindeutiger Name einer Deckliste in Kleinbuchstaben mit Bindestrichen (`vivi-ornitier`). Bei einem gebauten Deck ist er zugleich der Name des Lagerorts. Claude und der Export sprechen ein Deck über ihn an.
+_Vermeiden_: Ordnername, Slug, ID
+
+**Anzeigename**:
+Der Name, unter dem eine Deckliste in der App erscheint. Solange der Nutzer keinen eigenen setzt, ist es der englische Name des Commanders (bei zwei Commandern „A + B“), ohne Commander der technische Name.
+_Vermeiden_: Titel, Deckname (mehrdeutig)
 
 **Deckidee**:
 Eine Deckliste ohne verknüpften Lagerort. Sie wird zum gebauten Deck, sobald ihre Karten als Lagerort der Art Deck gescannt sind.
@@ -46,7 +54,7 @@ Freie Bezeichnung der Funktion einer Karte in einer Deckliste, z. B. Ramp oder R
 _Vermeiden_: Gruppe (für diese Bedeutung)
 
 **Tausch**:
-Eine Änderung an einem gebauten Deck, bei der eine Karte hinausgeht, eine hineinkommt oder beides. Deckliste und Lagerort ändern sich dabei gemeinsam; das neue Exemplar kommt aus Bulk oder ohne Lagerort, nie aus einem anderen Deck.
+Eine Änderung an einem gebauten Deck, bei der eine Karte hinausgeht, eine hineinkommt oder beides. Deckliste und Lagerort ändern sich dabei gemeinsam; das neue Exemplar kommt aus Bulk, nie aus einem anderen Deck. Die alte Karte geht in den Bulk-Lagerort, aus dem die neue kommt, sonst in ein ausdrücklich genanntes Bulk-Ziel.
 
 **Geplanter Tausch**:
 Ein freigegebener Tausch, dessen neue Karte noch nicht frei in der Sammlung liegt. Geht dafür eine Karte hinaus, bleibt sie bis zur erneuten Freigabe im Deck.
@@ -64,6 +72,10 @@ Die Aufzeichnung aller Änderungen an einer Deckliste mit Zeitpunkt, Urheber und
 **Bulk**:
 Lagerort-Art für lose Karten, z. B. eine Box oder ein Ordner.
 _Vermeiden_: Lose, Vorrat, Aus Decks
+
+**Behälter**:
+Bei einem Bulk-Lagerort die Form der Aufbewahrung: Box oder Ordner.
+_Vermeiden_: Typ, Art (Art ist Deck oder Bulk)
 
 **Eintrag**:
 Eine Zeile der Sammlung: Druckversion + Foil + Proxy + Lagerort, dazu die Anzahl der Exemplare.

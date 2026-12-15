@@ -1,5 +1,14 @@
 package app.cardscanner.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,12 +84,17 @@ fun DecksScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
     val values by viewModel.valueByLocation.collectAsState()
     val notice by viewModel.notice.collectAsState()
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
+    var renaming by remember { mutableStateOf<Deck?>(null) }
 
     val deck = decks.find { it.id == selected }
     if (deck != null) {
         BackHandler { selected = null }
         val cards by viewModel.cardInfo.collectAsState()
-        DeckDetail(deck, deck.locationId?.let { values[it] }, cards, onBack = { selected = null }, onShowCard = onShowCard)
+        DeckDetail(
+            deck, deck.locationId?.let { values[it] }, cards, onBack = { selected = null }, onShowCard = onShowCard,
+            onRename = { renaming = deck },
+        )
+        renaming?.let { RenameDeckDialog(it, viewModel) { renaming = null } }
         return
     }
 
@@ -88,7 +102,10 @@ fun DecksScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Decks", style = MaterialTheme.typography.titleLarge)
-                Text("Ändern geht nur über Claude", style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
+                Text(
+                    "Ändern geht über Claude, den Namen ändert langes Drücken",
+                    style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
+                )
             }
             TextButton(onClick = viewModel::refresh) { Text("↻") }
         }
@@ -109,18 +126,21 @@ fun DecksScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
                 item(key = "titel-$title", span = { GridItemSpan(maxLineSpan) }) {
                     Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
                 }
-                items(group, key = { it.id }) { DeckTile(it, it.locationId?.let { id -> values[id] }, onClick = { selected = it.id }) }
+                items(group, key = { it.id }) {
+                    DeckTile(it, it.locationId?.let { id -> values[id] }, onClick = { selected = it.id }, onLongClick = { renaming = it })
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DeckTile(deck: Deck, value: Double?, onClick: () -> Unit) {
+private fun DeckTile(deck: Deck, value: Double?, onClick: () -> Unit, onLongClick: () -> Unit) {
     val commanders = deck.commanders
     Box(
         Modifier.fillMaxWidth().aspectRatio(1.2f).clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF2A2A2A)).clickable(onClick = onClick),
+            .background(Color(0xFF2A2A2A)).combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         // Artwork der Commander als Hintergrund, bei Partnern nebeneinander.
         Row(Modifier.fillMaxSize()) {
@@ -128,11 +148,11 @@ private fun DeckTile(deck: Deck, value: Double?, onClick: () -> Unit) {
         }
         Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 6.dp)) {
             Text(
-                deck.name, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
+                deck.displayName, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
-                commanders.joinToString(" + ") { it.name }.ifEmpty { "kein Commander" },
+                if (commanders.isEmpty()) "${deck.name} · kein Commander" else deck.name,
                 color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -195,6 +215,7 @@ private fun DeckDetail(
     cards: Map<String, CardInfo>,
     onBack: () -> Unit,
     onShowCard: (String) -> Unit,
+    onRename: () -> Unit,
 ) {
     // Reiter lassen sich antippen oder seitlich durchwischen.
     val pager = rememberPagerState { DeckTab.entries.size }
@@ -203,9 +224,10 @@ private fun DeckDetail(
         Row(Modifier.padding(end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←") }
             Column(Modifier.weight(1f)) {
-                Text(deck.name, style = MaterialTheme.typography.titleLarge)
+                Text(deck.displayName, style = MaterialTheme.typography.titleLarge)
                 Text(
                     listOfNotNull(
+                        deck.name,
                         if (deck.built) "Gebautes Deck" else "Deckidee",
                         "${deck.cardCount}/100",
                         value?.let { "Wert ${euro(it)} ohne Proxies" },
@@ -213,6 +235,7 @@ private fun DeckDetail(
                     style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
                 )
             }
+            IconButton(onClick = onRename) { Icon(Icons.Filled.Edit, "Anzeigename ändern") }
         }
         PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 8.dp) {
             DeckTab.entries.forEach { t ->
@@ -509,4 +532,35 @@ private fun DeckLog(deck: Deck) {
             HorizontalDivider()
         }
     }
+}
+
+
+/** Anzeigename ändern; leer heißt: wieder der Name des Commanders. Nur online. */
+@Composable
+private fun RenameDeckDialog(deck: Deck, viewModel: CollectionViewModel, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(if (deck.ownDisplayName) deck.displayName else "") }
+    val default = deck.commanders.joinToString(" + ") { it.name }.ifEmpty { deck.name }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Anzeigename") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it }, singleLine = true,
+                    label = { Text("Anzeigename") }, placeholder = { Text(default) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "Leer lassen für „$default“. Der technische Name „${deck.name}“ bleibt.",
+                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = name.trim().length <= 60, onClick = { viewModel.setDisplayName(deck.id, name, onDismiss) }) {
+                Text("Speichern")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
 }

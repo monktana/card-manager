@@ -69,6 +69,11 @@ class ScryfallClient {
         search("$text lang:any", unique = "cards")
     }
 
+    /** Karten, die Commander sein können, zu einem Namen (englisch oder deutsch). */
+    suspend fun searchCommanders(text: String): List<ScryfallCard> = withContext(Dispatchers.IO) {
+        search("$text is:commander lang:any", unique = "cards")
+    }
+
     /** Alle deutschen und englischen Druckversionen einer Karte, die neuesten zuerst. */
     suspend fun prints(oracleId: String): List<ScryfallCard> = withContext(Dispatchers.IO) {
         search("oracleid:$oracleId (lang:en or lang:de)", unique = "prints")

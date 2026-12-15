@@ -99,7 +99,7 @@ class CollectionRepository(
     }
 
     /** Von Hand hinzufügen: eine kleine Scan-Sitzung, die sofort gesendet wird. */
-    suspend fun addCopies(card: ScryfallCard, foil: Boolean, target: Target?, count: Int, proxy: Boolean) {
+    suspend fun addCopies(card: ScryfallCard, foil: Boolean, target: Target, count: Int, proxy: Boolean) {
         val body = scanBody(target, replace = false, listOf(ScanLine(card, foil, proxy, count)))
         change("/api/scan", body)
     }
@@ -107,18 +107,18 @@ class CollectionRepository(
     // --- Bearbeiten ---
 
     /** @param card neue Druckversion bei geänderter Sprache, sonst null */
-    suspend fun saveEntry(entryId: Long, quantity: Int, foil: Boolean, proxy: Boolean, locationId: Long?, card: ScryfallCard?) {
+    suspend fun saveEntry(entryId: Long, quantity: Int, foil: Boolean, proxy: Boolean, locationId: Long, card: ScryfallCard?) {
         val body = JSONObject()
             .put("id", entryId).put("anzahl", quantity).put("foil", foil).put("proxy", proxy)
-            .put("lagerort_id", locationId ?: JSONObject.NULL)
+            .put("lagerort_id", locationId)
         card?.let { body.put("druck", printing(it)) }
         change("/api/eintrag/aendern", body)
     }
 
     /** Verschiebt Exemplare mehrerer Einträge in einen Lagerort. Foil und Proxy bleiben. */
-    suspend fun move(parts: Map<Long, Int>, locationId: Long?) {
+    suspend fun move(parts: Map<Long, Int>, locationId: Long) {
         val items = JSONArray(parts.map { (id, count) -> JSONObject().put("id", id).put("anzahl", count) })
-        change("/api/verschieben", JSONObject().put("eintraege", items).put("lagerort_id", locationId ?: JSONObject.NULL))
+        change("/api/verschieben", JSONObject().put("eintraege", items).put("lagerort_id", locationId))
     }
 
     suspend fun delete(entryIds: Collection<Long>) {
@@ -139,29 +139,56 @@ class CollectionRepository(
         data object Reserved : RenameResult
     }
 
-    /** Lagerort zu Art und Name; wird bei Bedarf auf dem Server angelegt. */
-    suspend fun location(kind: LocationKind, name: String): Long {
+    /** Bulk-Lagerort zu Name und Behälter; wird bei Bedarf auf dem Server angelegt. */
+    suspend fun location(kind: LocationKind, name: String, container: Container? = null): Long {
         val trimmed = name.trim()
         locations.first().find { it.kind == kind && it.name == trimmed }?.let { return it.id }
-        val result = change("/api/lagerort/anlegen", JSONObject().put("art", Snapshot.artOf(kind)).put("name", trimmed))
-        return result.getLong("lagerort_id")
+        val body = JSONObject().put("art", Snapshot.artOf(kind)).put("name", trimmed)
+        container?.let { body.put("behaelter", it.api) }
+        return change("/api/lagerort/anlegen", body).getLong("lagerort_id")
     }
 
-    suspend fun renameLocation(id: Long, kind: LocationKind, name: String, merge: Boolean = false): RenameResult {
+    /** Legt ein neues Deck mit einem oder zwei Commandern an. Gibt den neuen Lagerort zurück. */
+    suspend fun createDeck(name: String, commanders: List<ScryfallCard>): StorageLocation {
+        val list = JSONArray(
+            commanders.map {
+                JSONObject().put("oracle_id", it.oracleId ?: throw ServerException("${it.name} hat keine Oracle-ID."))
+                    .put("name", it.name)
+            },
+        )
+        val body = JSONObject().put("art", "deck").put("name", name.trim()).put("commander", list)
+        val id = change("/api/lagerort/anlegen", body).getLong("lagerort_id")
+        return locations.first().first { it.id == id }
+    }
+
+    /** Anzeigename eines Decks; leer oder null: wieder vom Commander. */
+    suspend fun setDisplayName(deckId: Long, name: String?) {
+        val value = name?.trim()?.ifEmpty { null }
+        change("/api/deck/anzeigename", JSONObject().put("deck_id", deckId).put("anzeigename", value ?: JSONObject.NULL))
+    }
+
+    suspend fun renameLocation(
+        id: Long, kind: LocationKind, name: String, merge: Boolean = false, container: Container? = null,
+    ): RenameResult {
         val trimmed = name.trim()
         require(trimmed.isNotEmpty())
-        if (StorageLocation(kind = kind, name = trimmed).isProxies) return RenameResult.Reserved
         val all = locations.first()
-        if (all.find { it.id == id }?.isProxies == true) return RenameResult.Reserved
+        val current = all.find { it.id == id }
+        val proxiesOnlyContainer = current?.isProxies == true && kind == LocationKind.BULK && trimmed == PROXIES
+        if (!proxiesOnlyContainer) {
+            if (StorageLocation(kind = kind, name = trimmed).isProxies) return RenameResult.Reserved
+            if (current?.isProxies == true) return RenameResult.Reserved
+        }
         val other = all.find { it.kind == kind && it.name == trimmed && it.id != id }
         if (other != null && !merge) return RenameResult.Conflict(other)
         val body = JSONObject().put("id", id).put("art", Snapshot.artOf(kind)).put("name", trimmed)
             .put("zusammenfuehren", merge)
+        if (kind == LocationKind.BULK) body.put("behaelter", (container ?: Container.BOX).api)
         change("/api/lagerort/aendern", body)
         return RenameResult.Done
     }
 
-    /** Löscht einen Lagerort; seine Karten wandern nach [targetLocationId] (null = ohne Lagerort). */
+    /** Löscht einen Lagerort; seine Karten wandern nach [targetLocationId] (null nur, wenn er leer ist). */
     suspend fun deleteLocation(id: Long, targetLocationId: Long?) {
         change("/api/lagerort/loeschen", JSONObject().put("id", id).put("ziel_id", targetLocationId ?: JSONObject.NULL))
     }
@@ -241,8 +268,11 @@ class CollectionRepository(
         _status.update { it.copy(loadedAt = clock(), problem = null) }
     }
 
-    /** Ziel einer Buchung, mit Art und Name, damit neue Lagerorte erst auf dem Server entstehen. */
-    data class Target(val kind: LocationKind, val name: String)
+    /** Ziel einer Buchung, mit Art und Name, damit neue Bulk-Lagerorte erst auf dem Server entstehen. */
+    data class Target(val kind: LocationKind, val name: String, val container: Container? = null) {
+        fun toJson(): JSONObject = JSONObject().put("art", Snapshot.artOf(kind)).put("name", name.trim())
+            .apply { container?.let { put("behaelter", it.api) } }
+    }
 
     data class ScanLine(val card: ScryfallCard, val foil: Boolean, val proxy: Boolean, val count: Int)
 
@@ -250,9 +280,11 @@ class CollectionRepository(
         /** Bulk-Lagerort, in dem alles als Proxy gilt. Legt der Server beim ersten Scan dorthin an. */
         const val PROXIES = "Proxies"
 
-        fun scanBody(target: Target?, replace: Boolean, lines: List<ScanLine>): JSONObject = JSONObject()
-            .put("lagerort", target?.let { JSONObject().put("art", Snapshot.artOf(it.kind)).put("name", it.name.trim()) } ?: JSONObject.NULL)
+        /** @param rest Bulk für die übrigen Karten einer Inventur ([replace]). */
+        fun scanBody(target: Target, replace: Boolean, lines: List<ScanLine>, rest: Target? = null): JSONObject = JSONObject()
+            .put("lagerort", target.toJson())
             .put("ersetzen", replace)
+            .apply { rest?.let { put("rest_nach", it.toJson()) } }
             .put(
                 "karten",
                 JSONArray(

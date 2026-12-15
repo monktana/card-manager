@@ -57,7 +57,7 @@ object CollectionExport {
 
     /** Im Lagerort „Proxies“ sind Proxies der Normalfall; dort werden die echten Karten markiert. */
     private fun groupLabel(location: StorageLocation?, proxy: Boolean): String {
-        val base = location?.label ?: NO_LOCATION
+        val base = location?.technicalLabel ?: NO_LOCATION
         return when {
             location?.isProxies == true -> if (proxy) base else "$base (echte Karten)"
             proxy -> "$base (Proxies)"
@@ -67,7 +67,7 @@ object CollectionExport {
 
     fun csv(entries: List<EntryWithLocation>): String = buildString {
         appendLine(CSV_COLUMNS.joinToString(";"))
-        for (item in entries.sortedWith(compareBy({ it.location?.label ?: "~" }, { it.entry.name.lowercase() }))) {
+        for (item in entries.sortedWith(compareBy({ it.location?.technicalLabel ?: "~" }, { it.entry.name.lowercase() }))) {
             val e = item.entry
             val row = listOf(
                 e.scryfallId, e.oracleId.orEmpty(), e.name, e.printedName.orEmpty(), e.setCode, e.setName,

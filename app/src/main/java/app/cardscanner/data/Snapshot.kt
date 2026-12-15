@@ -12,7 +12,14 @@ data class Snapshot(
     companion object {
         fun parse(stand: JSONObject): Snapshot {
             val locations = stand.getJSONArray("lagerorte").objects().map {
-                StorageLocation(id = it.getLong("id"), kind = kindOf(it.getString("art")), name = it.getString("name"))
+                StorageLocation(
+                    id = it.getLong("id"),
+                    kind = kindOf(it.getString("art")),
+                    name = it.getString("name"),
+                    container = Container.of(it.optStringOrNull("behaelter")),
+                    displayName = it.optStringOrNull("anzeigename"),
+                    images = it.optJSONArray("bilder")?.let { a -> List(a.length()) { i -> a.optString(i) }.joinToString("\n") },
+                )
             }
             val entries = stand.getJSONArray("eintraege").objects().map {
                 val added = parseTime(it.optString("hinzugefuegt"))

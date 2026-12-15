@@ -68,7 +68,9 @@ class SyncTest {
     fun `Stand vom Server wird zur lokalen Kopie`() {
         val stand = JSONObject(
             """
-            {"lagerorte": [{"id": 4, "art": "deck", "name": "aang"}],
+            {"lagerorte": [{"id": 4, "art": "deck", "name": "aang", "behaelter": null, "anzeigename": "Aang, at the Crossroads",
+                            "bilder": ["https://img/a.jpg", "https://img/b.jpg"]},
+                           {"id": 5, "art": "bulk", "name": "Ordner 1", "behaelter": "ordner"}],
              "eintraege": [{"id": 9, "scryfall_id": "s", "oracle_id": "o", "name": "Forest", "printed_name": null,
                             "set_code": "fdn", "set_name": "Foundations", "collector_number": "280", "lang": "en",
                             "image_url": null, "foil": false, "proxy": true, "lagerort_id": 4, "anzahl": 3,
@@ -82,7 +84,14 @@ class SyncTest {
             """,
         )
         val snapshot = Snapshot.parse(stand)
-        assertEquals(StorageLocation(4, LocationKind.DECK, "aang"), snapshot.locations.single())
+        val (deck, folder) = snapshot.locations
+        assertEquals(
+            StorageLocation(4, LocationKind.DECK, "aang", null, "Aang, at the Crossroads", "https://img/a.jpg\nhttps://img/b.jpg"),
+            deck,
+        )
+        assertEquals(listOf("https://img/a.jpg", "https://img/b.jpg"), deck.imageList)
+        assertEquals(listOf("Deck: Aang, at the Crossroads", "Deck: aang"), listOf(deck.label, deck.technicalLabel))
+        assertEquals(StorageLocation(5, LocationKind.BULK, "Ordner 1", Container.FOLDER), folder)
         val (first, second) = snapshot.entries
         assertEquals(listOf(9L, 4L, 3, true), listOf(first.id, first.locationId, first.quantity, first.proxy))
         assertEquals(java.time.Instant.parse("2026-11-29T13:33:11.351Z").toEpochMilli(), first.addedAt)

@@ -15,7 +15,7 @@ import app.cardscanner.SetCatalog
 import app.cardscanner.SetCatalogLoader
 import app.cardscanner.SpikeLog
 import app.cardscanner.data.CollectionRepository
-import app.cardscanner.data.CollectionRepository.Target
+import app.cardscanner.ui.target
 import app.cardscanner.ui.LocationChoice
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -95,14 +95,13 @@ class ScanController(
     // --- Sitzung -------------------------------------------------------------------------
 
     /** Im Lagerort „Proxies“ ist der Proxy-Modus immer an. */
-    fun start(location: LocationChoice, foil: Boolean, proxy: Boolean, replaceDeck: Boolean) {
-        val target = when (location) {
-            LocationChoice.None -> null
-            is LocationChoice.Existing -> Target(location.location.kind, location.location.name)
-            is LocationChoice.New -> Target(location.kind, location.name.trim())
-        }
+    fun start(location: LocationChoice, foil: Boolean, proxy: Boolean, replaceDeck: Boolean, rest: LocationChoice?) {
         analysisExecutor.execute { tracker.reset() }
-        setSession(ScanSession(target, location.label, foil, proxy = proxy || location.isProxies, replaceDeck = replaceDeck))
+        val session = ScanSession(
+            location.target, location.label, foil, proxy = proxy || location.isProxies, replaceDeck = replaceDeck,
+            rest = rest?.target?.takeIf { replaceDeck }, restLabel = rest?.label?.takeIf { replaceDeck },
+        )
+        setSession(session)
         _state.update { it.copy(message = null, phase = ScanPhase.Waiting) }
     }
 

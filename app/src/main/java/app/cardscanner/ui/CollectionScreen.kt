@@ -434,7 +434,7 @@ private fun MoveSelectedDialog(
     onMove: (LocationChoice) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var target by remember { mutableStateOf<LocationChoice>(LocationChoice.None) }
+    var target by remember { mutableStateOf<LocationChoice?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Auswahl verschieben") },
@@ -445,7 +445,7 @@ private fun MoveSelectedDialog(
                 RealCardToProxiesHint(target, entries.all { it.entry.proxy })
             }
         },
-        confirmButton = { TextButton(onClick = { onMove(target) }) { Text("Verschieben") } },
+        confirmButton = { TextButton(enabled = target != null, onClick = { target?.let(onMove) }) { Text("Verschieben") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
@@ -473,7 +473,7 @@ private fun MoveDialog(
                     "${e.printedName ?: e.name} · ${e.setCode.uppercase()} ${e.collectorNumber}" +
                         (if (e.foil) " · Foil" else "") + (if (e.proxy) " · Proxy" else ""),
                 )
-                Text("Von: ${current.label} (${e.quantity} Stück)", color = Color.Gray)
+                Text("Von: ${current?.label ?: "ohne Lagerort"} (${e.quantity} Stück)", color = Color.Gray)
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Anzahl", Modifier.weight(1f))
@@ -485,8 +485,8 @@ private fun MoveDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = target.label != current.label,
-                onClick = { viewModel.move(item, count, target, onMoved) },
+                enabled = target != null && target?.label != current?.label,
+                onClick = { target?.let { viewModel.move(item, count, it, onMoved) } },
             ) { Text("Verschieben") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
@@ -554,7 +554,10 @@ internal fun EditEntrySheet(
                     Button(onClick = { viewModel.delete(item, onDismiss) }) { Text("Wirklich löschen") }
                     OutlinedButton(onClick = { confirmDelete = false }) { Text("Nein") }
                 } else {
-                    Button(onClick = { viewModel.save(item, quantity, foil, proxy, lang, location, onDismiss) }) { Text("Speichern") }
+                    Button(
+                        enabled = location != null,
+                        onClick = { location?.let { viewModel.save(item, quantity, foil, proxy, lang, it, onDismiss) } },
+                    ) { Text("Speichern") }
                     OutlinedButton(onClick = { confirmDelete = true }) { Text("Löschen") }
                 }
             }

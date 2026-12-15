@@ -2,8 +2,10 @@ package app.cardscanner.scan
 
 import app.cardscanner.ScryfallCard
 import app.cardscanner.data.CollectionRepository.Target
+import app.cardscanner.data.Container
 import app.cardscanner.data.LocationKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScanSessionTest {
@@ -46,20 +48,31 @@ class ScanSessionTest {
     fun `Sitzung uebersteht Speichern und Laden`() {
         val s = empty.copy(proxy = true, replaceDeck = true).add(a, false, true).add(b, true, false)
         assertEquals(s, ScanSession.fromJson(s.toJson()))
-        val none = ScanSession(null, "Ohne Lagerort", foil = false, replaceDeck = false).add(a, false, false)
-        assertEquals(none, ScanSession.fromJson(none.toJson()))
+        val inventory = empty.copy(
+            target = Target(LocationKind.DECK, "aang"), replaceDeck = true,
+            rest = Target(LocationKind.BULK, "Ordner 2", Container.FOLDER), restLabel = "Bulk: Ordner 2",
+        ).add(a, false, false)
+        assertEquals(inventory, ScanSession.fromJson(inventory.toJson()))
+    }
+
+    @Test
+    fun `Sitzung ohne Lagerort aus alter Version wird nicht uebernommen`() {
+        val old = empty.toJson().replace(Regex("\"target\":\\{[^}]*\\}"), "\"target\":null")
+        assertTrue(runCatching { ScanSession.fromJson(old) }.isFailure)
     }
 
     @Test
     fun `Upload enthaelt Ziel, Inventur und Karten in Scan-Reihenfolge`() {
-        val s = empty.copy(target = Target(LocationKind.DECK, "aang"), replaceDeck = true)
-            .add(a, false, false).add(b, true, false).add(a, false, false)
+        val s = empty.copy(
+            target = Target(LocationKind.DECK, "aang"), replaceDeck = true, rest = Target(LocationKind.BULK, "Box 1", Container.BOX),
+        ).add(a, false, false).add(b, true, false).add(a, false, false)
         val upload = s.toUpload("id-1")
         assertEquals("id-1", upload.id)
         assertEquals(3, upload.cards)
         val body = upload.body
         assertEquals("deck", body.getJSONObject("lagerort").getString("art"))
         assertEquals(true, body.getBoolean("ersetzen"))
+        assertEquals("box", body.getJSONObject("rest_nach").getString("behaelter"))
         val cards = body.getJSONArray("karten")
         assertEquals("b", cards.getJSONObject(0).getJSONObject("druck").getString("scryfall_id"))
         assertEquals(2, cards.getJSONObject(1).getInt("anzahl"))

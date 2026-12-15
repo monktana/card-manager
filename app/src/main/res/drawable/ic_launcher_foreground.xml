@@ -1,40 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Karte zwischen Scan-Ecken, grüne Scanlinie. Alles innerhalb der Safe Zone (Radius 33 um 54,54). -->
+<!-- Offene Deckbox, aus der drei Karten gefächert ragen. Verkleinert um 54,54, damit alles in der Safe Zone (Radius 33) liegt. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Karte -->
-    <path
-        android:fillColor="#F2ECDA"
-        android:pathData="M43,33 H65 A3,3 0 0 1 68,36 V70 A3,3 0 0 1 65,73 H43 A3,3 0 0 1 40,70 V36 A3,3 0 0 1 43,33 Z" />
-    <!-- Bild -->
-    <path
-        android:fillColor="#7C6BB0"
-        android:pathData="M43,37 H65 V53 H43 Z" />
-    <!-- Textzeilen -->
-    <path
-        android:fillColor="#A79FB8"
-        android:pathData="M43,57 H61 V59 H43 Z M43,61.5 H65 V63.5 H43 Z M43,66 H57 V68 H43 Z" />
-    <!-- Sammlerzeile unten links, die die App liest -->
-    <path
-        android:fillColor="#3FB97F"
-        android:pathData="M43,70 H50 V71.4 H43 Z" />
-    <!-- Scan-Ecken -->
-    <path
-        android:strokeColor="#C9B6FF"
-        android:strokeWidth="2.5"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M34,35 V28 H41 M67,28 H74 V35 M34,71 V78 H41 M67,78 H74 V71" />
-    <!-- Scanlinie mit Schein -->
-    <path
-        android:fillColor="#407CF0B4"
-        android:pathData="M31,47 H77 V53 H31 Z" />
-    <path
-        android:strokeColor="#7CF0B4"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"
-        android:pathData="M31,50 H77" />
+<group android:scaleX="0.8" android:scaleY="0.8" android:pivotX="54" android:pivotY="54">
+<path android:fillColor="#5E4F94" android:pathData="M37,40 L71,40 L74,54 L34,54 Z" />
+<group android:rotation="-15" android:pivotX="48" android:pivotY="62">
+<path android:fillColor="#EDEBF2" android:pathData="M39.4,28 H55.6 A1.4,1.4 0 0 1 57,29.4 V53.6 A1.4,1.4 0 0 1 55.6,55 H39.4 A1.4,1.4 0 0 1 38,53.6 V29.4 A1.4,1.4 0 0 1 39.4,28 Z" />
+<path android:fillColor="#1E1A26" android:pathData="M40.099999999999994,29.3 H54.9 A0.8,0.8 0 0 1 55.699999999999996,30.1 V52.900000000000006 A0.8,0.8 0 0 1 54.9,53.7 H40.099999999999994 A0.8,0.8 0 0 1 39.3,52.900000000000006 V30.1 A0.8,0.8 0 0 1 40.099999999999994,29.3 Z" />
+<path android:fillColor="#E0644F" android:pathData="M40.6,32.6 H54.400000000000006 V42.32 H40.6 Z" />
+<path android:fillColor="#D9D4E6" android:pathData="M40.6,30.4 H54.400000000000006 V31.799999999999997 H40.6 Z" />
+<path android:fillColor="#59D9D4E6" android:pathData="M40.6,44.32 H54.400000000000006 V52.4 H40.6 Z" />
+</group>
+<group android:rotation="14" android:pivotX="60" android:pivotY="62">
+<path android:fillColor="#EDEBF2" android:pathData="M52.4,28 H68.6 A1.4,1.4 0 0 1 70,29.4 V53.6 A1.4,1.4 0 0 1 68.6,55 H52.4 A1.4,1.4 0 0 1 51,53.6 V29.4 A1.4,1.4 0 0 1 52.4,28 Z" />
+<path android:fillColor="#1E1A26" android:pathData="M53.099999999999994,29.3 H67.89999999999999 A0.8,0.8 0 0 1 68.69999999999999,30.1 V52.900000000000006 A0.8,0.8 0 0 1 67.89999999999999,53.7 H53.099999999999994 A0.8,0.8 0 0 1 52.3,52.900000000000006 V30.1 A0.8,0.8 0 0 1 53.099999999999994,29.3 Z" />
+<path android:fillColor="#4F8FE0" android:pathData="M53.6,32.6 H67.4 V42.32 H53.6 Z" />
+<path android:fillColor="#D9D4E6" android:pathData="M53.6,30.4 H67.4 V31.799999999999997 H53.6 Z" />
+<path android:fillColor="#59D9D4E6" android:pathData="M53.6,44.32 H67.4 V52.4 H53.6 Z" />
+</group>
+<path android:fillColor="#EDEBF2" android:pathData="M45.9,22 H62.1 A1.4,1.4 0 0 1 63.5,23.4 V47.6 A1.4,1.4 0 0 1 62.1,49 H45.9 A1.4,1.4 0 0 1 44.5,47.6 V23.4 A1.4,1.4 0 0 1 45.9,22 Z" />
+<path android:fillColor="#1E1A26" android:pathData="M46.599999999999994,23.3 H61.4 A0.8,0.8 0 0 1 62.199999999999996,24.1 V46.900000000000006 A0.8,0.8 0 0 1 61.4,47.7 H46.599999999999994 A0.8,0.8 0 0 1 45.8,46.900000000000006 V24.1 A0.8,0.8 0 0 1 46.599999999999994,23.3 Z" />
+<path android:fillColor="#4FB878" android:pathData="M47.1,26.6 H60.900000000000006 V36.32 H47.1 Z" />
+<path android:fillColor="#D9D4E6" android:pathData="M47.1,24.4 H60.900000000000006 V25.799999999999997 H47.1 Z" />
+<path android:fillColor="#59D9D4E6" android:pathData="M47.1,38.32 H60.900000000000006 V46.4 H47.1 Z" />
+<path android:fillColor="#7C6BB0" android:pathData="M34,52 H74 V82 A4,4 0 0 1 70,86 H38 A4,4 0 0 1 34,82 Z" />
+<path android:fillColor="#5E4F94" android:pathData="M34,52 H74 V56.5 H34 Z" />
+<path android:fillColor="#C9B6FF" android:pathData="M47,64 H61 A2,2 0 0 1 63,66 V72 A2,2 0 0 1 61,74 H47 A2,2 0 0 1 45,72 V66 A2,2 0 0 1 47,64 Z" />
+</group>
 </vector>

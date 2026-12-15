@@ -1,22 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Für Android-Themen-Icons: nur die Form, die Farbe setzt das System. -->
+<!-- Für Android-Themen-Icons: nur die Form, die Farbe setzt das System. Verkleinert um 54,54, damit alles in der Safe Zone (Radius 33) liegt. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2.5"
-        android:strokeLineJoin="round"
-        android:pathData="M43,33 H65 A3,3 0 0 1 68,36 V70 A3,3 0 0 1 65,73 H43 A3,3 0 0 1 40,70 V36 A3,3 0 0 1 43,33 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M44,38 H64 V46 H44 Z M44,57 H61 V59 H44 Z M44,62 H64 V64 H44 Z" />
-    <path
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2.5"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M34,35 V28 H41 M67,28 H74 V35 M34,71 V78 H41 M67,78 H74 V71 M31,50 H77" />
+<group android:scaleX="0.8" android:scaleY="0.8" android:pivotX="54" android:pivotY="54">
+<group android:rotation="-15" android:pivotX="48" android:pivotY="62">
+<path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M39.4,28 H55.6 A1.4,1.4 0 0 1 57,29.4 V53.6 A1.4,1.4 0 0 1 55.6,55 H39.4 A1.4,1.4 0 0 1 38,53.6 V29.4 A1.4,1.4 0 0 1 39.4,28 Z M40.6,32.6 H54.400000000000006 V42.32 H40.6 Z" />
+</group>
+<group android:rotation="14" android:pivotX="60" android:pivotY="62">
+<path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M52.4,28 H68.6 A1.4,1.4 0 0 1 70,29.4 V53.6 A1.4,1.4 0 0 1 68.6,55 H52.4 A1.4,1.4 0 0 1 51,53.6 V29.4 A1.4,1.4 0 0 1 52.4,28 Z M53.6,32.6 H67.4 V42.32 H53.6 Z" />
+</group>
+<path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M45.9,22 H62.1 A1.4,1.4 0 0 1 63.5,23.4 V47.6 A1.4,1.4 0 0 1 62.1,49 H45.9 A1.4,1.4 0 0 1 44.5,47.6 V23.4 A1.4,1.4 0 0 1 45.9,22 Z M47.1,26.6 H60.900000000000006 V36.32 H47.1 Z" />
+<path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M33,50.5 H75 V82 A5,5 0 0 1 70,87 H38 A5,5 0 0 1 33,82 Z M47,64 H61 A2,2 0 0 1 63,66 V72 A2,2 0 0 1 61,74 H47 A2,2 0 0 1 45,72 V66 A2,2 0 0 1 47,64 Z" />
+</group>
 </vector>

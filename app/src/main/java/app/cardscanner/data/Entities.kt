@@ -13,7 +13,21 @@ enum class LocationKind(val label: String) {
     BULK("Bulk"),
 }
 
-/** Wo Exemplare physisch liegen: ein gebautes Deck oder eine Bulk-Box. */
+/** Behälter eines Bulk-Lagerorts. [api] ist der Wert beim Server. */
+enum class Container(val label: String, val api: String) {
+    BOX("Box", "box"),
+    FOLDER("Ordner", "ordner"),
+    ;
+
+    companion object {
+        fun of(api: String?): Container? = entries.find { it.api == api }
+    }
+}
+
+/**
+ * Wo Exemplare physisch liegen: ein gebautes Deck oder ein Bulk-Lagerort (Box oder Ordner).
+ * [name] ist der technische Name; bei Decks zeigt die App den [displayName] der Deckliste.
+ */
 @Entity(
     tableName = "locations",
     indices = [Index(value = ["kind", "name"], unique = true)],
@@ -22,8 +36,22 @@ data class StorageLocation(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val kind: LocationKind,
     val name: String,
+    /** Nur bei Bulk: Box oder Ordner (seit Datenbankversion 7). */
+    val container: Container? = null,
+    /** Nur bei Decks: Anzeigename der Deckliste. */
+    val displayName: String? = null,
+    /** Nur bei Decks: Bilder der Commander, durch Zeilenumbruch getrennt. */
+    val images: String? = null,
 ) {
-    val label get() = "${kind.label}: $name"
+    /** Wie der Lagerort in der App heißt: bei Decks der Anzeigename. */
+    val shownName get() = displayName ?: name
+
+    val label get() = "${kind.label}: $shownName"
+
+    /** Mit technischem Namen, wie im Export und in Texten vom Server („Deck: vivi-ornitier“). */
+    val technicalLabel get() = "${kind.label}: $name"
+
+    val imageList get() = images?.split("\n").orEmpty().filter { it.isNotBlank() }
 
     /** Der feste Lagerort „Bulk: Proxies“. */
     val isProxies get() = kind == LocationKind.BULK && name == CollectionRepository.PROXIES

@@ -85,7 +85,7 @@ data class CollectionFilter(
         val card = item.card
         val query = Search.words(text)
         if (query.isNotEmpty()) {
-            val fields = listOfNotNull(e.name, e.printedName, card?.nameDe, e.setCode, e.setName, item.location?.name)
+            val fields = listOfNotNull(e.name, e.printedName, card?.nameDe, e.setCode, e.setName, item.location?.name, item.location?.displayName)
             if (!query.all { w -> if (fuzzy) Search.similar(fields, w) else Search.contains(fields, w) }) return false
         }
         if (oracleText.isNotBlank()) {

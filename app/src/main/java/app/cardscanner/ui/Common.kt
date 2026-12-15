@@ -87,27 +87,44 @@ fun QuantityStepper(value: Int, onChange: (Int) -> Unit, min: Int = 0, max: Int 
     }
 }
 
-/** Zeigt den gewählten Lagerort; ein Tipp öffnet die Auswahl. */
+/** Zeigt den gewählten Lagerort; ein Tipp öffnet die Auswahl. Ohne Wahl steht dort „bitte wählen“. */
 @Composable
 fun LocationField(
-    choice: LocationChoice,
+    choice: LocationChoice?,
     locations: List<StorageLocation>,
+    label: String = "Lagerort",
+    kinds: Set<LocationKind> = LocationKind.entries.toSet(),
     onChange: (LocationChoice) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    Column(
+    Row(
         Modifier
             .fillMaxWidth()
             .clickable { open = true }
             .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Lagerort", style = MaterialTheme.typography.bodySmall)
-        Text(choice.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        val location = (choice as? LocationChoice.Existing)?.location
+        if (location != null) {
+            LocationImage(location, Modifier.size(width = 56.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)))
+            SpacerW(12.dp)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodySmall)
+            Text(
+                choice?.label ?: "Bitte wählen",
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = if (choice == null) MaterialTheme.colorScheme.error else Color.Unspecified,
+            )
+        }
     }
     if (open) {
-        LocationDialog(
+        LocationPickerDialog(
             current = choice,
             locations = locations,
+            kinds = kinds,
+            title = label,
             onPick = {
                 onChange(it)
                 open = false
@@ -115,69 +132,6 @@ fun LocationField(
             onDismiss = { open = false },
         )
     }
-}
-
-@Composable
-private fun LocationDialog(
-    current: LocationChoice,
-    locations: List<StorageLocation>,
-    onPick: (LocationChoice) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var kind by remember { mutableStateOf(LocationKind.BULK) }
-    var name by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Lagerort") },
-        text = {
-            Column {
-                LazyColumn(Modifier.heightIn(max = 280.dp)) {
-                    val options = listOf<LocationChoice>(LocationChoice.None) + locations.map { LocationChoice.Existing(it) }
-                    items(options) { option ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { onPick(option) },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = option == current, onClick = { onPick(option) })
-                            Text(option.label)
-                        }
-                    }
-                }
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("Neuer Lagerort", style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(4.dp))
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    LocationKind.entries.forEachIndexed { i, k ->
-                        SegmentedButton(
-                            selected = kind == k,
-                            onClick = { kind = k },
-                            shape = SegmentedButtonDefaults.itemShape(i, LocationKind.entries.size),
-                        ) { Text(k.label) }
-                    }
-                }
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    label = { Text(if (kind == LocationKind.DECK) "Deck-Ordner, z. B. vivi-ornitier" else "Name, z. B. Box 1") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = {
-                // Gibt es den Lagerort schon, wird er gewählt statt neu angelegt.
-                val existing = locations.find { it.kind == kind && it.name == name.trim() }
-                onPick(existing?.let { LocationChoice.Existing(it) } ?: LocationChoice.New(kind, name))
-            }) {
-                Text("Neu anlegen")
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
-    )
 }
 
 @Composable
@@ -201,8 +155,8 @@ fun SpacerW(width: Dp) = Spacer(Modifier.width(width))
 
 /** Warnt, wenn eine echte Karte in den Lagerort „Proxies“ soll; sie wird dabei nicht zum Proxy. */
 @Composable
-fun RealCardToProxiesHint(target: LocationChoice, proxy: Boolean) {
-    if (target.isProxies && !proxy) {
+fun RealCardToProxiesHint(target: LocationChoice?, proxy: Boolean) {
+    if (target?.isProxies == true && !proxy) {
         Text(
             "Achtung: Das ist eine echte Karte, kein Proxy. Sie landet im Lagerort Proxies, bleibt aber als echt " +
                 "markiert. Ist es ein Proxy, schalte „Proxy“ ein.",

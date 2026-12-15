@@ -1,5 +1,6 @@
 package app.cardscanner.ui
 
+import app.cardscanner.data.LocationKind
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,10 @@ fun MovesScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
     val moves by viewModel.moves.collectAsState()
     val busy by viewModel.busy.collectAsState()
     val notice by viewModel.notice.collectAsState()
+    val locations by viewModel.locations.collectAsState()
+    // Der Server nennt Lagerorte technisch („Deck: vivi-ornitier“), die App zeigt die Anzeigenamen.
+    val shown = locations.associate { it.technicalLabel to it.label }
+    val deckNames = locations.filter { it.kind == LocationKind.DECK }.associate { it.name to it.shownName }
     var done by remember { mutableStateOf(emptySet<Long>()) }
     val open = moves.filter { it.id !in done }.size
 
@@ -61,7 +66,7 @@ fun MovesScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
             moves.groupBy { it.deck }.forEach { (deck, items) ->
                 item(key = "deck-$deck") {
                     Text(
-                        "Deck $deck",
+                        deckNames[deck] ?: "Deck $deck",
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
                     )
@@ -84,7 +89,10 @@ fun MovesScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
                                     .joinToString(" · "),
                                 style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
                             )
-                            Text("${move.source}  →  ${move.target}", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                "${shown[move.source] ?: move.source}  →  ${shown[move.target] ?: move.target}",
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
                         }
                         IconButton(onClick = { onShowCard(move.card) }) {
                             Icon(Icons.Outlined.Info, contentDescription = "Kartendetail")

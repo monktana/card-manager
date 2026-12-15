@@ -1,5 +1,8 @@
 package app.cardscanner.ui
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -39,14 +42,23 @@ import androidx.compose.ui.unit.dp
 import app.cardscanner.ScryfallCard
 import app.cardscanner.data.StorageLocation
 
+private const val LAST_LOCATION = "letzter_lagerort"
+
 @Composable
 fun ManualSearchScreen(viewModel: SearchViewModel, onClose: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val locations by viewModel.locations.collectAsState()
     var text by rememberSaveable { mutableStateOf("") }
     var adding by remember { mutableStateOf<ScryfallCard?>(null) }
-    // Der Lagerort bleibt für mehrere Karten hintereinander gewählt.
-    var location by remember { mutableStateOf<LocationChoice>(LocationChoice.None) }
+    // Der Lagerort bleibt für mehrere Karten hintereinander gewählt und wird für das nächste Mal gemerkt.
+    val prefs = LocalContext.current.getSharedPreferences("ui", Context.MODE_PRIVATE)
+    var location by remember { mutableStateOf<LocationChoice?>(null) }
+    LaunchedEffect(locations) {
+        if (location == null) {
+            val last = prefs.getLong(LAST_LOCATION, -1)
+            locations.find { it.id == last }?.let { location = LocationChoice.Existing(it) }
+        }
+    }
 
     BackHandler { if (state.selected != null) viewModel.back() else onClose() }
 
@@ -97,9 +109,12 @@ fun ManualSearchScreen(viewModel: SearchViewModel, onClose: () -> Unit) {
             card = card,
             locations = locations,
             location = location,
-            onLocationChange = { location = it },
+            onLocationChange = {
+                location = it
+                (it as? LocationChoice.Existing)?.let { e -> prefs.edit().putLong(LAST_LOCATION, e.location.id).apply() }
+            },
             onAdd = { count, foil, proxy ->
-                viewModel.add(card, count, foil, proxy, location)
+                location?.let { viewModel.add(card, count, foil, proxy, it) }
                 adding = null
             },
             onDismiss = { adding = null },
@@ -131,7 +146,7 @@ private fun CardRow(card: ScryfallCard, detail: String?, onClick: () -> Unit) {
 private fun AddSheet(
     card: ScryfallCard,
     locations: List<StorageLocation>,
-    location: LocationChoice,
+    location: LocationChoice?,
     onLocationChange: (LocationChoice) -> Unit,
     onAdd: (count: Int, foil: Boolean, proxy: Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -139,7 +154,8 @@ private fun AddSheet(
     var count by remember { mutableStateOf(1) }
     var foil by remember { mutableStateOf(false) }
     // Im Lagerort „Proxies“ ist Proxy voreingestellt; ein Wechsel des Lagerorts setzt den Vorschlag neu.
-    var proxy by remember(location.isProxies) { mutableStateOf(location.isProxies) }
+    val proxies = location?.isProxies == true
+    var proxy by remember(proxies) { mutableStateOf(proxies) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
@@ -164,10 +180,12 @@ private fun AddSheet(
                 Text("Proxy", Modifier.weight(1f))
                 Switch(checked = proxy, onCheckedChange = { proxy = it })
             }
-            LocationField(location, locations, onLocationChange)
+            LocationField(location, locations, onChange = onLocationChange)
             RealCardToProxiesHint(location, proxy)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = { onAdd(count, foil, proxy) }, modifier = Modifier.fillMaxWidth()) { Text("Hinzufügen") }
+            Button(enabled = location != null, onClick = { onAdd(count, foil, proxy) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Hinzufügen")
+            }
         }
     }
 }

@@ -4,6 +4,7 @@ import app.cardscanner.ScryfallCard
 import app.cardscanner.data.CollectionRepository
 import app.cardscanner.data.CollectionRepository.ScanLine
 import app.cardscanner.data.CollectionRepository.Target
+import app.cardscanner.data.Container
 import app.cardscanner.data.LocationKind
 import app.cardscanner.data.ScanUpload
 import app.cardscanner.data.optStringOrNull
@@ -25,8 +26,8 @@ data class ScannedCard(val card: ScryfallCard, val foil: Boolean, val proxy: Boo
  * Server. Wird nach jeder Änderung gespeichert, damit sie einen Absturz oder das Beenden der App übersteht.
  */
 data class ScanSession(
-    /** Ziel der Sitzung, null: ohne Lagerort. */
-    val target: Target?,
+    /** Ziel der Sitzung. */
+    val target: Target,
     val locationLabel: String,
     val foil: Boolean,
     /** Proxy-Modus: alles in dieser Sitzung gilt als Proxy (fest an im Lagerort „Proxies“). */
@@ -35,6 +36,10 @@ data class ScanSession(
     val replaceDeck: Boolean,
     /** Gescannte Karten, die zuletzt gescannte zuerst. */
     val cards: List<ScannedCard> = emptyList(),
+    /** Bei „Ersetzen“: Bulk für die Karten, die vorher im Deck waren und nicht mehr gescannt werden. */
+    val rest: Target? = null,
+    /** Anzeige von [rest]. */
+    val restLabel: String? = null,
 ) {
     val total get() = cards.sumOf { it.count }
 
@@ -72,11 +77,15 @@ data class ScanSession(
         id = id,
         label = locationLabel,
         cards = total,
-        body = CollectionRepository.scanBody(target, replaceDeck, cards.reversed().map { ScanLine(it.card, it.foil, it.proxy, it.count) }),
+        body = CollectionRepository.scanBody(
+            target, replaceDeck, cards.reversed().map { ScanLine(it.card, it.foil, it.proxy, it.count) }, rest,
+        ),
     )
 
     fun toJson(): String = JSONObject().apply {
-        put("target", target?.let { JSONObject().put("kind", it.kind.name).put("name", it.name) } ?: JSONObject.NULL)
+        put("target", target.toSessionJson())
+        put("rest", rest?.toSessionJson() ?: JSONObject.NULL)
+        put("restLabel", restLabel ?: JSONObject.NULL)
         put("locationLabel", locationLabel)
         put("foil", foil)
         put("proxy", proxy)
@@ -87,10 +96,12 @@ data class ScanSession(
     companion object {
         fun fromJson(text: String): ScanSession {
             val json = JSONObject(text)
-            val target = json.optJSONObject("target")
             val cards = json.getJSONArray("cards")
             return ScanSession(
-                target = target?.let { Target(LocationKind.valueOf(it.getString("kind")), it.getString("name")) },
+                // Eine Sitzung ohne Lagerort (vor v3) lässt sich nicht übernehmen: getJSONObject wirft.
+                target = targetFromJson(json.getJSONObject("target")),
+                rest = json.optJSONObject("rest")?.let(::targetFromJson),
+                restLabel = json.optStringOrNull("restLabel"),
                 locationLabel = json.getString("locationLabel"),
                 foil = json.getBoolean("foil"),
                 proxy = json.optBoolean("proxy", false),
@@ -98,6 +109,15 @@ data class ScanSession(
                 cards = List(cards.length()) { scannedFromJson(cards.getJSONObject(it)) },
             )
         }
+
+        private fun Target.toSessionJson() = JSONObject().put("kind", kind.name).put("name", name)
+            .put("container", container?.name ?: JSONObject.NULL)
+
+        private fun targetFromJson(json: JSONObject) = Target(
+            LocationKind.valueOf(json.getString("kind")),
+            json.getString("name"),
+            json.optStringOrNull("container")?.let(Container::valueOf),
+        )
 
         private fun ScannedCard.toJson() = JSONObject()
             .put("foil", foil).put("proxy", proxy).put("count", count)

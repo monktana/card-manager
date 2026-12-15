@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [StorageLocation::class, CollectionEntry::class, OpenMove::class, DeckRecord::class, CardInfo::class], version = 6)
+@Database(entities = [StorageLocation::class, CollectionEntry::class, OpenMove::class, DeckRecord::class, CardInfo::class], version = 7)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun collectionDao(): CollectionDao
@@ -69,11 +69,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 7: Behälter, Anzeigename und Commander-Bilder je Lagerort, für die Lagerort-Auswahl. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE locations ADD COLUMN container TEXT")
+                db.execSQL("ALTER TABLE locations ADD COLUMN displayName TEXT")
+                db.execSQL("ALTER TABLE locations ADD COLUMN images TEXT")
+            }
+        }
+
         // Seit Phase 4 ist das nur eine Kopie des Servers. Migrationen trotzdem, damit die App offline
         // nach einem Update nicht leer dasteht.
         fun open(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "sammlung.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
     }
 }

@@ -1,5 +1,8 @@
 package app.cardscanner.ui
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import app.cardscanner.data.Container
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -49,7 +52,7 @@ import app.cardscanner.data.StorageLocation
 fun LocationsScreen(viewModel: CollectionViewModel, activeSessionLocationId: Long?, onClose: () -> Unit) {
     val stats by viewModel.locationStats.collectAsState()
     var editing by remember { mutableStateOf<LocationStats?>(null) }
-    var creating by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf<LocationKind?>(null) }
 
     BackHandler(onBack = onClose)
 
@@ -79,6 +82,14 @@ fun LocationsScreen(viewModel: CollectionViewModel, activeSessionLocationId: Lon
                     ) {
                         Text(s.location.label, fontWeight = FontWeight.Bold)
                         Text(
+                            listOfNotNull(
+                                s.location.name.takeIf { s.location.kind == LocationKind.DECK && s.location.displayName != null },
+                                s.location.container?.label,
+                            ).joinToString(" · ").ifEmpty { s.location.kind.label },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.Gray,
+                        )
+                        Text(
                             "${s.cardCount} Karten · ${s.entryCount} Einträge" +
                                 (if (s.location.isProxies) " · fester Lagerort, alles hier gilt als Proxy" else "") +
                                 (if (s.location.id == activeSessionLocationId) " · laufende Scan-Sitzung" else ""),
@@ -91,23 +102,26 @@ fun LocationsScreen(viewModel: CollectionViewModel, activeSessionLocationId: Lon
             }
         }
         FloatingActionButton(
-            onClick = { creating = true },
+            onClick = { creating = LocationKind.BULK },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         ) { Icon(Icons.Filled.Add, contentDescription = "Lagerort anlegen") }
     }
 
-    if (creating) {
-        LocationNameDialog(
-            title = "Neuer Lagerort",
-            initialKind = LocationKind.BULK,
-            initialName = "",
-            confirmLabel = "Anlegen",
-            onConfirm = { kind, name ->
-                viewModel.createLocation(kind, name)
-                creating = false
+    when (creating) {
+        LocationKind.BULK -> NewBulkDialog(
+            onDeck = { creating = LocationKind.DECK },
+            onConfirm = { name, container ->
+                viewModel.createBulk(name, container)
+                creating = null
             },
-            onDismiss = { creating = false },
+            onDismiss = { creating = null },
         )
+        LocationKind.DECK -> NewDeckDialog(
+            locations = stats.map { it.location },
+            onCreated = { creating = null },
+            onDismiss = { creating = null },
+        )
+        null -> {}
     }
 
     editing?.let { s ->
@@ -133,13 +147,14 @@ private fun EditLocationDialog(
     var mode by remember { mutableStateOf(Mode.EDIT) }
     var kind by remember { mutableStateOf(location.kind) }
     var name by remember { mutableStateOf(location.name) }
+    var container by remember { mutableStateOf(location.container ?: Container.BOX) }
     var conflict by remember { mutableStateOf<StorageLocation?>(null) }
     var reserved by remember { mutableStateOf(false) }
-    // Ziel für die Karten beim Löschen; null = ohne Lagerort.
+    // Ziel für die Karten beim Löschen; nur bei einem leeren Lagerort darf es fehlen.
     var target by remember { mutableStateOf<StorageLocation?>(null) }
 
     fun rename(merge: Boolean) = viewModel.renameLocation(
-        location.id, kind, name, merge,
+        location.id, kind, name, merge, container.takeIf { kind == LocationKind.BULK },
         onConflict = { conflict = it },
         onReserved = { reserved = true },
         onDone = onDismiss,
@@ -168,16 +183,8 @@ private fun EditLocationDialog(
                         Text("Der Lagerort ist leer.")
                     } else {
                         Text("Wohin mit den ${stats.cardCount} Karten?")
-                        LazyColumn(Modifier.heightIn(max = 280.dp)) {
-                            items(listOf<StorageLocation?>(null) + others) { option ->
-                                Row(
-                                    Modifier.fillMaxWidth().clickable { target = option },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    RadioButton(selected = target == option, onClick = { target = option })
-                                    Text(option?.label ?: LocationChoice.None.label)
-                                }
-                            }
+                        LocationField(target?.let { LocationChoice.Existing(it) }, others, label = "Ziel") {
+                            (it as? LocationChoice.Existing)?.let { e -> target = e.location }
                         }
                         if (target?.isProxies == true) {
                             Text(
@@ -190,7 +197,10 @@ private fun EditLocationDialog(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { viewModel.deleteLocation(location.id, target, onDismiss) }) { Text("Löschen") }
+                TextButton(
+                    enabled = stats.cardCount == 0 || target != null,
+                    onClick = { viewModel.deleteLocation(location.id, target, onDismiss) },
+                ) { Text("Löschen") }
             },
             dismissButton = { TextButton(onClick = { mode = Mode.EDIT }) { Text("Zurück") } },
         )
@@ -201,6 +211,16 @@ private fun EditLocationDialog(
             text = {
                 Column {
                     KindAndName(kind, name, onKind = { kind = it; reserved = false }, onName = { name = it; reserved = false })
+                    if (kind == LocationKind.BULK) {
+                        Spacer(Modifier.height(8.dp))
+                        ContainerChoice(container) { container = it }
+                    } else if (location.kind == LocationKind.BULK) {
+                        Text(
+                            "Ein Deck braucht einen Commander. Das geht nur, wenn es schon eine Deckidee mit diesem Namen " +
+                                "und Commander gibt. Sonst lege das Deck neu an und verschiebe die Karten.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                     if (reserved) {
                         Text("„Bulk: Proxies“ ist ein fester Lagerort; bitte einen anderen Namen wählen.", color = MaterialTheme.colorScheme.error)
                     }
@@ -214,7 +234,8 @@ private fun EditLocationDialog(
             },
             confirmButton = {
                 TextButton(
-                    enabled = name.isNotBlank() && (kind != location.kind || name.trim() != location.name),
+                    enabled = name.isNotBlank() &&
+                        (kind != location.kind || name.trim() != location.name || (kind == LocationKind.BULK && container != location.container)),
                     onClick = { rename(merge = false) },
                 ) { Text("Speichern") }
             },
@@ -225,23 +246,23 @@ private fun EditLocationDialog(
 
 private enum class Mode { EDIT, DELETE }
 
+/** Neuer Bulk-Lagerort mit Behälter. Für ein Deck geht es weiter zur Commander-Auswahl ([onDeck]). */
 @Composable
-private fun LocationNameDialog(
-    title: String,
-    initialKind: LocationKind,
-    initialName: String,
-    confirmLabel: String,
-    onConfirm: (LocationKind, String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var kind by remember { mutableStateOf(initialKind) }
-    var name by remember { mutableStateOf(initialName) }
+private fun NewBulkDialog(onDeck: () -> Unit, onConfirm: (String, Container) -> Unit, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var container by remember { mutableStateOf(Container.BOX) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { KindAndName(kind, name, onKind = { kind = it }, onName = { name = it }) },
+        title = { Text("Neuer Lagerort") },
+        text = {
+            Column {
+                KindAndName(LocationKind.BULK, name, onKind = { if (it == LocationKind.DECK) onDeck() }, onName = { name = it })
+                Spacer(Modifier.height(8.dp))
+                ContainerChoice(container) { container = it }
+            }
+        },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = { onConfirm(kind, name) }) { Text(confirmLabel) }
+            TextButton(enabled = name.isNotBlank(), onClick = { onConfirm(name, container) }) { Text("Anlegen") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )

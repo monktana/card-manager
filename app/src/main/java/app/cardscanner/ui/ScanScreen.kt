@@ -77,7 +77,9 @@ fun ScanTab(controller: ScanController, locations: List<StorageLocation>, status
     val state by controller.state.collectAsState()
     val session = state.session
     if (session == null) {
-        SessionStartScreen(locations, status) { location, foil, proxy, replace -> controller.start(location, foil, proxy, replace) }
+        SessionStartScreen(locations, status) { location, foil, proxy, replace, rest ->
+            controller.start(location, foil, proxy, replace, rest)
+        }
     } else {
         PermissionGate { ScanSessionScreen(controller, session, owner) }
     }
@@ -87,9 +89,10 @@ fun ScanTab(controller: ScanController, locations: List<StorageLocation>, status
 private fun SessionStartScreen(
     locations: List<StorageLocation>,
     status: SyncStatus,
-    onStart: (LocationChoice, foil: Boolean, proxy: Boolean, replaceDeck: Boolean) -> Unit,
+    onStart: (LocationChoice, foil: Boolean, proxy: Boolean, replaceDeck: Boolean, rest: LocationChoice?) -> Unit,
 ) {
-    var location by remember { mutableStateOf<LocationChoice>(LocationChoice.None) }
+    var location by remember { mutableStateOf<LocationChoice?>(null) }
+    var rest by remember { mutableStateOf<LocationChoice?>(null) }
     var foil by remember { mutableStateOf(false) }
     var proxy by remember { mutableStateOf(false) }
     var replace by remember { mutableStateOf(false) }
@@ -123,9 +126,10 @@ private fun SessionStartScreen(
             if (replace) {
                 Text(
                     "Inventur: Im Deck bleibt nur, was du jetzt scannst. Was vorher drin war und nicht mehr " +
-                        "gescannt wird, liegt danach ohne Lagerort. Die Deckliste wird angepasst.",
+                        "gescannt wird, kommt in den Bulk unten. Die Deckliste wird angepasst, der Commander bleibt.",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                LocationField(rest, locations, label = "Übrige Karten nach", kinds = setOf(LocationKind.BULK)) { rest = it }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -136,7 +140,7 @@ private fun SessionStartScreen(
             Switch(checked = foil, onCheckedChange = { foil = it })
         }
         // Im Lagerort „Proxies“ ist alles Proxy; der Schalter ist dann fest an.
-        val proxiesLocation = location.isProxies
+        val proxiesLocation = location?.isProxies == true
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Proxy-Modus")
@@ -148,7 +152,12 @@ private fun SessionStartScreen(
             Switch(checked = proxy || proxiesLocation, enabled = !proxiesLocation, onCheckedChange = { proxy = it })
         }
         Spacer(Modifier.height(8.dp))
-        Button(onClick = { onStart(location, foil, proxy || proxiesLocation, replace && existingDeck) }, modifier = Modifier.fillMaxWidth()) {
+        val ready = location != null && (!(replace && existingDeck) || rest != null)
+        Button(
+            enabled = ready,
+            onClick = { onStart(location!!, foil, proxy || proxiesLocation, replace && existingDeck, rest) },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Text("Scannen starten")
         }
     }
@@ -236,8 +245,8 @@ private fun ScanSessionScreen(controller: ScanController, session: ScanSession, 
             title = { Text("Deck ersetzen?") },
             text = {
                 Text(
-                    "Im Deck bleiben nur die ${session.total} gescannten Karten. Alles andere aus dem Deck liegt danach " +
-                        "ohne Lagerort, und die Deckliste wird angepasst.",
+                    "Im Deck bleiben nur die ${session.total} gescannten Karten. Alles andere aus dem Deck kommt nach " +
+                        "„${session.restLabel ?: "?"}“, und die Deckliste wird angepasst. Der Commander bleibt in der Deckliste.",
                 )
             },
             confirmButton = {
