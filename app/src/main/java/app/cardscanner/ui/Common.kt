@@ -1,5 +1,12 @@
 package app.cardscanner.ui
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.style.TextAlign
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,7 +59,7 @@ fun artCrop(url: String?): String? =
 /** Seitenverhältnis des Artworks (Breite zu Höhe). */
 const val ART_RATIO = 1.37f
 
-private val PLACEHOLDER = ColorPainter(Color(0xFF2A2A2A))
+private val PLACEHOLDER = ColorPainter(Ink.Surface3)
 
 /** Artwork als Bild; grauer Platzhalter beim Laden, rötlicher, wenn das Bild nicht geladen werden konnte. */
 @Composable
@@ -61,7 +68,7 @@ fun ArtImage(url: String?, description: String, modifier: Modifier = Modifier) {
         model = artCrop(url),
         contentDescription = description,
         placeholder = PLACEHOLDER,
-        error = ColorPainter(Color(0xFF5A2A2A)),
+        error = ColorPainter(Ink.SalmonContainer),
         fallback = PLACEHOLDER,
         contentScale = ContentScale.Crop,
         modifier = modifier,
@@ -77,13 +84,18 @@ fun CardThumb(url: String?, description: String, width: Dp = 64.dp) {
 @Composable
 fun QuantityStepper(value: Int, onChange: (Int) -> Unit, min: Int = 0, max: Int = Int.MAX_VALUE) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { onChange(value - 1) }, enabled = value > min) { Text("−") }
+        FilledTonalIconButton(onClick = { onChange(value - 1) }, enabled = value > min) {
+            Icon(MinusIcon, contentDescription = "Eins weniger")
+        }
         Text(
             "$value",
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 16.dp),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(min = 48.dp),
         )
-        OutlinedButton(onClick = { onChange(value + 1) }, enabled = value < max) { Text("+") }
+        FilledTonalIconButton(onClick = { onChange(value + 1) }, enabled = value < max) {
+            Icon(Icons.Filled.Add, contentDescription = "Eins mehr")
+        }
     }
 }
 
@@ -160,7 +172,7 @@ fun RealCardToProxiesHint(target: LocationChoice?, proxy: Boolean) {
         Text(
             "Achtung: Das ist eine echte Karte, kein Proxy. Sie landet im Lagerort Proxies, bleibt aber als echt " +
                 "markiert. Ist es ein Proxy, schalte „Proxy“ ein.",
-            color = Color(0xFFFFB74D),
+            color = Ink.Amber,
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(vertical = 4.dp),
         )

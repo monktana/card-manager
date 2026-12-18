@@ -111,7 +111,7 @@ internal fun DeckAnalysisView(deck: Deck, cards: Map<String, CardInfo>, value: D
         CostPanel(nonlands, a.colors.associate { (SERVER_COLORS[it.name] ?: it.name) to it.symbols })
         ProductionPanel(deck, a.colors.associate { (SERVER_COLORS[it.name] ?: it.name) to it.sources }, a.landsWithoutMana)
         Panel("Kartentypen") {
-            val slices = a.types.map { (t, n) -> Slice(TYPE_LABELS[t] ?: t, n, TYPE_COLORS[t] ?: Color.Gray) }
+            val slices = a.types.map { (t, n) -> Slice(TYPE_LABELS[t] ?: t, n, TYPE_COLORS[t] ?: MaterialTheme.colorScheme.onSurfaceVariant) }
             Legend(slices)
             PieChart(slices)
         }
@@ -120,7 +120,7 @@ internal fun DeckAnalysisView(deck: Deck, cards: Map<String, CardInfo>, value: D
         a.notes.forEach {
             Text(
                 it.replace("lands_ohne_eigenes_mana", "„Lands ohne eigenes Mana“"),
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -143,7 +143,7 @@ private fun Panel(title: String?, content: @Composable ColumnScope.() -> Unit) {
 private fun Stat(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = MaterialTheme.typography.titleLarge)
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -183,7 +183,7 @@ private fun CurvePanel(nonlands: List<DeckLine>, cards: Map<String, CardInfo>, a
                 }
             }
             Spacer(Modifier.width(16.dp))
-            Text("Ø ", color = Color.Gray)
+            Text("Ø ", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(String.format(Locale.GERMANY, "%.2f", average), fontWeight = FontWeight.Bold)
         }
     }
@@ -219,12 +219,12 @@ private fun StackedBars(
                             .fillMaxWidth()
                             .height((chartHeight * n / max).coerceAtLeast(2.dp))
                             .clip(shape)
-                            .background(colors[k] ?: Color.Gray),
+                            .background(colors[k] ?: MaterialTheme.colorScheme.onSurfaceVariant),
                     )
                     // 2 dp Abstand zwischen den Segmenten in der Farbe der Kachel.
                     if (i < segments.lastIndex) Box(Modifier.padding(horizontal = 5.dp).fillMaxWidth().height(2.dp).background(gap))
                 }
-                HorizontalDivider(color = Color.Gray)
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     if (value == 7) "7+" else "$value",
                     style = MaterialTheme.typography.bodyMedium,
@@ -281,7 +281,7 @@ private fun ProductionPanel(deck: Deck, sources: Map<String, Int>, landsWithoutM
         if (landsWithoutMana.isNotEmpty()) {
             Text(
                 "Lands ohne eigenes Mana: " + landsWithoutMana.joinToString(", "),
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray, textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
             )
         }
     }
@@ -338,7 +338,7 @@ private fun TokenPanel(deck: Deck) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(listOf(t.power, t.name).filter { it.isNotEmpty() }.joinToString(" "), fontWeight = FontWeight.Medium)
-                    Text("Erzeugt von:", style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
+                    Text("Erzeugt von:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(t.cards.joinToString(", "), style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -370,7 +370,7 @@ private fun Legend(slices: List<Slice>) {
 private fun PieChart(slices: List<Slice>) {
     val total = slices.sumOf { it.value }
     if (total == 0) {
-        Text("Keine Daten.", color = Color.Gray, modifier = Modifier.padding(16.dp))
+        Text("Keine Daten.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
         return
     }
     val measurer = rememberTextMeasurer()

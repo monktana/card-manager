@@ -1,5 +1,27 @@
 package app.cardscanner.ui
 
+import androidx.compose.foundation.layout.PaddingValues
+
+import androidx.compose.material3.ButtonDefaults
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Close
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -99,13 +121,26 @@ fun CollectionScreen(
                     onCancel = viewModel::clearSelection,
                 )
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
+                Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextField(
                         value = query,
                         onValueChange = { viewModel.query.value = it },
-                        placeholder = { Text("Suchen: Name, Set, Lagerort") },
+                        placeholder = { Text("Name, Set oder Lagerort") },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.query.value = "" }) { Icon(Icons.Filled.Close, contentDescription = "Suche leeren") }
+                            }
+                        },
                         singleLine = true,
-                        modifier = Modifier.weight(1f).padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                        ),
+                        modifier = Modifier.weight(1f),
                     )
                     CollectionMenu(viewModel, onManageLocations, onConnect)
                 }
@@ -128,16 +163,20 @@ fun CollectionScreen(
                     modifier = Modifier.fillMaxWidth().clickable { viewModel.notice.value = null }.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
-            Text(
-                listOfNotNull(
-                    "${items.sumOf { it.entry.quantity }} Karten",
-                    "${groups.size} verschiedene".takeIf { grouped },
-                    "${items.size} Einträge",
-                    "Wert ${euro(items.sumOf { it.value })}",
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TotalBox(items.sumOf { it.entry.quantity }, null)
+                SpacerW(10.dp)
+                Text(
+                    if (grouped) "Karten, ${groups.size} verschiedene" else "Karten in ${items.size} Einträgen",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(euro(items.sumOf { it.value }), style = MaterialTheme.typography.titleMedium)
+            }
             val approximate by viewModel.approximate.collectAsState()
             if (approximate) {
                 Text(
@@ -167,9 +206,9 @@ fun CollectionScreen(
                     onLongClick = { viewModel.toggleSelected(id) },
                     onShowCard = { onShowCard(item.groupKey) },
                 )
-                HorizontalDivider()
+                Hairline(start = 16.dp)
             }
-            LazyColumn(Modifier.fillMaxSize(), state = listState) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 88.dp)) {
                 if (grouped) {
                     groups.forEach { group ->
                         val open = group.key in expanded || selecting
@@ -179,7 +218,7 @@ fun CollectionScreen(
                                 onClick = { onShowCard(group.key) },
                                 onToggle = { expanded = if (group.key in expanded) expanded - group.key else expanded + group.key },
                             )
-                            HorizontalDivider()
+                            Hairline(start = 16.dp)
                         }
                         if (open) items(group.items, key = { it.entry.id }) { Entry(it, indent = true) }
                     }
@@ -249,14 +288,14 @@ fun CollectionScreen(
 @Composable
 private fun SelectionBar(count: Int, onSelectAll: () -> Unit, onDelete: () -> Unit, onMove: () -> Unit, onCancel: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 4.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().background(Ink.CanaryContainer).padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(onClick = onCancel) { Text("✕") }
+        IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, contentDescription = "Abbrechen") }
         Text("$count ausgewählt", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         TextButton(onClick = onSelectAll) { Text("Alle") }
-        TextButton(onClick = onMove) { Text("Verschieben") }
-        Button(onClick = onDelete, modifier = Modifier.padding(end = 8.dp)) { Text("Löschen") }
+        FilledTonalButton(onClick = onMove) { Text("Verschieben") }
+        IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Löschen") }
     }
 }
 
@@ -273,13 +312,24 @@ private fun ViewControls(
     onFilter: () -> Unit,
 ) {
     var sorting by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-            SegmentedButton(selected = grouped, onClick = { onGrouped(true) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Karten") }
-            SegmentedButton(selected = !grouped, onClick = { onGrouped(false) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Einträge") }
-        }
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = ChipSpacing,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterChip(
+            selected = activeFilters > 0,
+            onClick = onFilter,
+            label = { Text(if (activeFilters > 0) "Filter · $activeFilters" else "Filter") },
+            leadingIcon = { Icon(FilterIcon, contentDescription = null, Modifier.size(18.dp)) },
+        )
         Box {
-            TextButton(onClick = { sorting = true }) { Text("${sort.label} ${if (descending) "↓" else "↑"}") }
+            FilterChip(
+                selected = false,
+                onClick = { sorting = true },
+                label = { Text("${sort.label} ${if (descending) "↓" else "↑"}") },
+                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, Modifier.size(18.dp)) },
+            )
             DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
                 SortOrder.entries.forEach { order ->
                     DropdownMenuItem(
@@ -289,41 +339,54 @@ private fun ViewControls(
                 }
             }
         }
-        TextButton(onClick = onFilter) { Text(if (activeFilters > 0) "Filter ($activeFilters)" else "Filter") }
+        // Standard ist „nach Karte“; der Chip schaltet auf einzelne Einträge um.
+        FilterChip(selected = !grouped, onClick = { onGrouped(!grouped) }, label = { Text("Einzelne Einträge") })
     }
 }
 
-/** Eine Karte mit allen ihren Einträgen. Tippen öffnet das Kartendetail, die Anzahl rechts klappt die Einträge auf. */
+/** Eine Karte mit allen ihren Einträgen. Tippen öffnet das Kartendetail, der Pfeil rechts klappt die Einträge auf. */
 @Composable
 private fun GroupRow(group: CardGroup, open: Boolean, onClick: () -> Unit, onToggle: () -> Unit) {
     val first = group.first.entry
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CardThumb(first.imageUrl, group.name)
+        Box(Modifier.width(COUNT_COLUMN)) { CountCell(group.quantity) }
+        SpacerW(12.dp)
+        CardThumb(first.imageUrl, group.name, width = 56.dp)
         SpacerW(12.dp)
         Column(Modifier.weight(1f)) {
-            Text(group.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            group.nameDe?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1) }
+            Text(group.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull(
-                    group.card?.type,
-                    if (group.items.size == 1) "1 Eintrag" else "${group.items.size} Einträge",
-                    if (group.freeQuantity == group.quantity) "alle frei" else "${group.freeQuantity} frei",
-                ).joinToString(" · "),
+                group.nameDe ?: group.card?.type.orEmpty(),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.Gray,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        Column(
-            Modifier.clickable(onClick = onToggle).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
-            horizontalAlignment = Alignment.End,
-        ) {
-            Text("×${group.quantity} ${if (open) "▴" else "▾"}", style = MaterialTheme.typography.titleMedium)
-            if (group.value > 0) Text(euro(group.value), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
+        Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
+            Text(if (group.value > 0) euro(group.value) else "–", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                when (group.freeQuantity) {
+                    group.quantity -> "frei"
+                    0 -> "in Decks"
+                    else -> "${group.freeQuantity} frei"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (group.freeQuantity == 0) MaterialTheme.colorScheme.onSurfaceVariant else Ink.Paper,
+                fontWeight = if (group.freeQuantity == 0) null else FontWeight.SemiBold,
+            )
+        }
+        if (group.items.size > 1) {
+            IconButton(onClick = onToggle) {
+                Icon(
+                    if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = if (open) "Einträge zuklappen" else "${group.items.size} Einträge zeigen",
+                )
+            }
+        } else {
+            SpacerW(48.dp)
         }
     }
 }
@@ -343,35 +406,46 @@ private fun EntryRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f) else Color.Transparent)
+            .background(if (selected) Ink.CanaryContainer else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(start = if (indent) 40.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            .heightIn(min = 64.dp).padding(start = if (indent) 32.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selecting) {
-            Checkbox(checked = selected, onCheckedChange = { onClick() })
+        // Im Auswahlmodus wird das Anzahl-Kästchen zum Haken.
+        Box(Modifier.width(COUNT_COLUMN)) {
+            if (selecting) {
+                Checkbox(checked = selected, onCheckedChange = { onClick() })
+            } else {
+                CountCell(e.quantity)
+            }
         }
+        SpacerW(12.dp)
         // Das Bild öffnet das Kartendetail, der Rest der Zeile das Bearbeiten.
-        Box(Modifier.clickable(enabled = !selecting, onClick = onShowCard)) { CardThumb(e.imageUrl, e.name) }
+        Box(Modifier.clickable(enabled = !selecting, onClick = onShowCard)) { CardThumb(e.imageUrl, e.name, width = 56.dp) }
         SpacerW(12.dp)
         Column(Modifier.weight(1f)) {
-            Text(e.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            e.printedName?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    e.printedName ?: e.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                if (e.foil) Tag("Foil", Ink.Sky)
+                if (e.proxy) Tag("Proxy")
+            }
             Text(
-                listOfNotNull(
-                    "${e.setCode.uppercase()} ${e.collectorNumber}",
-                    e.lang.uppercase(),
-                    "Foil".takeIf { e.foil },
-                    "Proxy".takeIf { e.proxy },
-                    item.location?.label ?: CollectionExport.UNKNOWN_LOCATION,
-                ).joinToString(" · "),
+                item.location?.label ?: CollectionExport.UNKNOWN_LOCATION,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.Gray,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text("×${e.quantity}", style = MaterialTheme.typography.titleMedium)
-            e.price?.let { Text(euro(it), style = MaterialTheme.typography.bodyMedium, color = Color.Gray) }
+        Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
+            Text(e.price?.let(::euro) ?: "–", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "${e.setCode.uppercase()} ${e.collectorNumber} · ${e.lang.uppercase()}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -391,9 +465,9 @@ private fun SyncLine(viewModel: CollectionViewModel) {
         status.problem,
     )
     Text(
-        parts.joinToString(" · ") + " · ↻",
+        parts.joinToString(" · "),
         style = MaterialTheme.typography.bodyMedium,
-        color = if (failed > 0 || status.problem != null) Color(0xFFFFB74D) else Color.Gray,
+        color = if (failed > 0 || status.problem != null) Ink.Amber else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth()
             .clickable { if (failed > 0) showQueue = true else viewModel.refresh() }
             .padding(horizontal = 16.dp, vertical = 4.dp),
@@ -474,7 +548,7 @@ private fun MoveDialog(
                     "${e.printedName ?: e.name} · ${e.setCode.uppercase()} ${e.collectorNumber}" +
                         (if (e.foil) " · Foil" else "") + (if (e.proxy) " · Proxy" else ""),
                 )
-                Text("Von: ${current?.label ?: CollectionExport.UNKNOWN_LOCATION} (${e.quantity} Stück)", color = Color.Gray)
+                Text("Von: ${current?.label ?: CollectionExport.UNKNOWN_LOCATION} (${e.quantity} Stück)", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Anzahl", Modifier.weight(1f))
@@ -519,12 +593,12 @@ internal fun EditEntrySheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CardThumb(e.imageUrl, e.name, width = 96.dp)
+                CardThumb(e.imageUrl, e.name, width = 112.dp)
                 SpacerW(16.dp)
                 Column {
-                    Text(e.name, style = MaterialTheme.typography.titleMedium)
+                    Text(e.name, style = MaterialTheme.typography.titleLarge)
                     e.printedName?.let { Text(it) }
-                    Text("${e.setName} · ${e.setCode.uppercase()} ${e.collectorNumber}", color = Color.Gray)
+                    Text("${e.setName} · ${e.setCode.uppercase()} ${e.collectorNumber}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -547,19 +621,27 @@ internal fun EditEntrySheet(
             LocationField(location, locations) { location = it }
             // Nur warnen, wenn der Lagerort auf Proxies wechselt, nicht bei Karten, die schon dort liegen.
             if (location != LocationChoice.of(item.location)) RealCardToProxiesHint(location, proxy)
-            TextButton(onClick = { moving = true }) { Text("Exemplare verschieben …") }
+            OutlinedButton(onClick = { moving = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Einen Teil verschieben …") }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (confirmDelete) {
-                    Button(onClick = { viewModel.delete(item, onDismiss) }) { Text("Wirklich löschen") }
+                    Button(
+                        onClick = { viewModel.delete(item, onDismiss) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Ink.Salmon, contentColor = MaterialTheme.colorScheme.onError),
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Wirklich löschen") }
                     OutlinedButton(onClick = { confirmDelete = false }) { Text("Nein") }
                 } else {
+                    TextButton(
+                        onClick = { confirmDelete = true },
+                        colors = ButtonDefaults.textButtonColors(contentColor = Ink.Salmon),
+                    ) { Text("Löschen") }
+                    Spacer(Modifier.weight(1f))
                     Button(
                         enabled = location != null,
                         onClick = { location?.let { viewModel.save(item, quantity, foil, proxy, lang, it, onDismiss) } },
                     ) { Text("Speichern") }
-                    OutlinedButton(onClick = { confirmDelete = true }) { Text("Löschen") }
                 }
             }
         }

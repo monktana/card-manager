@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T00:00:00Z",
+  "title": "Design System: Card Manager",
+  "extensions": {
+    "platform": "android (Jetpack Compose, Material 3)",
+    "source": {
+      "theme": "app/src/main/java/app/cardscanner/ui/Theme.kt",
+      "components": "app/src/main/java/app/cardscanner/ui/Bogen.kt",
+      "font": "app/src/main/res/font/roboto_flex.ttf"
+    },
+    "colorMeta": {
+      "ground": { "role": "neutral", "displayName": "Tintengrund", "canonical": "#121419", "codeName": "Ink.Ground", "m3Roles": ["background", "surface", "surfaceDim"], "tonalRamp": ["#090B10", "#24262B", "#43454A", "#64666A", "#88898D", "#ADAEB1", "#D0D1D3", "#EEEEF0"] },
+      "surface-lowest": { "role": "neutral", "displayName": "Tiefste Fläche", "canonical": "#0E1014", "m3Roles": ["surfaceContainerLowest"] },
+      "surface-1": { "role": "neutral", "displayName": "Fläche 1", "canonical": "#171A20", "codeName": "Ink.Surface1", "m3Roles": ["surfaceContainerLow"] },
+      "surface-2": { "role": "neutral", "displayName": "Fläche 2", "canonical": "#1C1F27", "codeName": "Ink.Surface2", "m3Roles": ["surfaceContainer"] },
+      "surface-3": { "role": "neutral", "displayName": "Fläche 3", "canonical": "#22262F", "codeName": "Ink.Surface3", "m3Roles": ["surfaceContainerHigh", "surfaceVariant"] },
+      "surface-4": { "role": "neutral", "displayName": "Fläche 4", "canonical": "#2A2E38", "codeName": "Ink.Surface4", "m3Roles": ["surfaceContainerHighest", "secondaryContainer"] },
+      "surface-bright": { "role": "neutral", "displayName": "Helle Fläche", "canonical": "#30343F", "m3Roles": ["surfaceBright"] },
+      "hairline": { "role": "neutral", "displayName": "Haarlinie", "canonical": "#262A33", "codeName": "Ink.Hairline", "m3Roles": ["outlineVariant"] },
+      "outline": { "role": "neutral", "displayName": "Kontur", "canonical": "#3A3F4A", "codeName": "Ink.Outline", "m3Roles": ["outline"] },
+      "paper": { "role": "neutral", "displayName": "Papierweiß", "canonical": "#ECE6D8", "codeName": "Ink.Paper", "m3Roles": ["onBackground", "onSurface", "inverseSurface"], "tonalRamp": ["#0C0B0A", "#282623", "#474540", "#69665F", "#8C8980", "#B2AEA3", "#D6D1C4", "#F4EEE0"] },
+      "paper-muted": { "role": "neutral", "displayName": "Gedämpftes Papier", "canonical": "#A8A294", "codeName": "Ink.PaperMuted", "m3Roles": ["onSurfaceVariant"] },
+      "paper-secondary": { "role": "neutral", "displayName": "Papier sekundär", "canonical": "#C9C2B3", "m3Roles": ["secondary"] },
+      "canary": { "role": "primary", "displayName": "Kanariengelb", "canonical": "#E9C46A", "codeName": "Ink.Canary", "m3Roles": ["primary", "surfaceTint"], "tonalRamp": ["#100A00", "#30250A", "#53431C", "#78632F", "#A08644", "#CBAA5A", "#F1CD76", "#FFEB9E"] },
+      "on-canary": { "role": "primary", "displayName": "Durchschlag-Schwarz", "canonical": "#1B1606", "codeName": "Ink.OnCanary", "m3Roles": ["onPrimary"] },
+      "canary-container": { "role": "primary", "displayName": "Kanarien-Container", "canonical": "#3B3424", "codeName": "Ink.CanaryContainer", "m3Roles": ["primaryContainer"] },
+      "on-canary-container": { "role": "primary", "displayName": "Helles Kanariengelb", "canonical": "#F3DC9A", "m3Roles": ["onPrimaryContainer"] },
+      "salmon": { "role": "secondary", "displayName": "Lachsrot", "canonical": "#F08A72", "codeName": "Ink.Salmon", "m3Roles": ["error"], "tonalRamp": ["#1A0301", "#401910", "#693327", "#95503F", "#C46E59", "#F38E77", "#FFB6A0", "#FFD7C2"] },
+      "salmon-soft": { "role": "secondary", "displayName": "Lachs weich", "canonical": "#F7B4A3", "codeName": "Ink.SalmonSoft", "m3Roles": ["onErrorContainer"] },
+      "salmon-container": { "role": "secondary", "displayName": "Lachs-Container", "canonical": "#45231B", "codeName": "Ink.SalmonContainer", "m3Roles": ["errorContainer"] },
+      "sky": { "role": "tertiary", "displayName": "Himmelblau", "canonical": "#9DBAD9", "codeName": "Ink.Sky", "m3Roles": ["tertiary"], "tonalRamp": ["#060C12", "#1E2732", "#384755", "#56687C", "#758CA4", "#95B1CF", "#B9D4F1", "#D9F2FF"] },
+      "sky-container": { "role": "tertiary", "displayName": "Himmel-Container", "canonical": "#233142", "m3Roles": ["tertiaryContainer"] },
+      "amber": { "role": "tertiary", "displayName": "Bernstein", "canonical": "#E8A85C", "codeName": "Ink.Amber", "tonalRamp": ["#150800", "#372105", "#5D3E17", "#855D2B", "#B07D40", "#DDA057", "#FFC480", "#FFE3A7"] }
+    },
+    "typographyMeta": {
+      "headlineSmall": { "displayName": "Headline Small", "purpose": "Anzeigename eines Decks im Hero." },
+      "titleLarge": { "displayName": "Title Large", "purpose": "Bildschirmtitel, Wert im Mengen-Stepper." },
+      "titleMedium": { "displayName": "Title Medium", "purpose": "Kartennamen, Abschnittsköpfe mit Summe, Summenkasten." },
+      "bodyLarge": { "displayName": "Body Large", "purpose": "Text." },
+      "bodyMedium": { "displayName": "Body Medium", "purpose": "Typzeile und Nebeninfo." },
+      "bodySmall": { "displayName": "Body Small", "purpose": "Kleines, Status auf Kacheln." },
+      "labelLarge": { "displayName": "Label Large", "purpose": "Ziffer der Anzahl-Zelle (fett), Schaltflächen." },
+      "labelSmall": { "displayName": "Label Small", "purpose": "Markierungen PROXY und FOIL in Großbuchstaben." }
+    },
+    "shadows": [],
+    "gradients": [
+      { "name": "hero-scrim", "value": "linear-gradient(to bottom, rgba(18,20,25,0.55) 0%, rgba(18,20,25,0.10) 35%, rgba(18,20,25,0.15) 55%, #121419 100%)", "purpose": "Über dem Commander-Artwork im Deck-Detail, ausgeklappt; wird beim Zusammenklappen deckend." }
+    ],
+    "motion": [
+      { "name": "hero-collapse", "value": "scroll-linked", "purpose": "Hero 210 dp + Statusleiste klappt mit dem Scrollen auf die 64-dp-Leiste; Scrim-Deckkraft folgt dem Fortschritt." }
+    ],
+    "breakpoints": [],
+    "dimensions": [
+      { "name": "count-column", "value": "30dp", "purpose": "Anzahl-Spalte in jeder Liste (COUNT_COLUMN)." },
+      { "name": "count-cell", "value": "28dp" },
+      { "name": "art-ratio", "value": "1.37", "purpose": "Scryfall art_crop." },
+      { "name": "thumb-deck", "value": "56dp" },
+      { "name": "thumb-moves", "value": "72dp" },
+      { "name": "thumb-default", "value": "64dp" },
+      { "name": "hero-height", "value": "210dp" },
+      { "name": "bar-height", "value": "64dp" },
+      { "name": "deck-grid-min", "value": "170dp" },
+      { "name": "icon-stroke", "value": "2dp, round cap, 24dp grid" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Anzahl-Zelle",
+      "kind": "custom",
+      "refersTo": "count-cell-present",
+      "description": "Anzahl als Kästchen in fester Spalte; Füllung trägt den Zustand: da, teilweise, fehlt.",
+      "html": "<div class=\"ds-count-row\"><span class=\"ds-count ds-count--present\" aria-label=\"1 Stück\">1</span><span class=\"ds-count ds-count--partial\" aria-label=\"1 Stück, umzustecken\">1</span><span class=\"ds-count ds-count--missing\" aria-label=\"2 Stück, fehlt\">2</span></div>",
+      "css": ".ds-count-row { display: flex; gap: 12px; background: #121419; padding: 16px; } .ds-count { box-sizing: border-box; width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font: 700 14px/20px 'Roboto Flex', sans-serif; font-feature-settings: 'tnum'; } .ds-count--present { background: #ECE6D8; color: #121419; } .ds-count--partial { background: rgba(236,230,216,0.22); border: 1.5px solid #ECE6D8; color: #ECE6D8; } .ds-count--missing { border: 1.5px solid #F08A72; color: #F08A72; }"
+    },
+    {
+      "name": "Summenkasten",
+      "kind": "custom",
+      "refersTo": "total-box",
+      "description": "Gesamtzahl gegen Soll in Kanariengelb; Lachsrot-Rahmen, wenn die Summe nicht stimmt.",
+      "html": "<div class=\"ds-total-wrap\"><span class=\"ds-total\"><b>100</b><span class=\"ds-total-of\">/100</span></span><span class=\"ds-total ds-total--off\"><b>96</b><span class=\"ds-total-of\">/100</span></span></div>",
+      "css": ".ds-total-wrap { display: flex; gap: 8px; background: #121419; padding: 16px; } .ds-total { box-sizing: border-box; height: 36px; padding: 0 12px; border-radius: 8px; background: #E9C46A; color: #1B1606; display: inline-flex; align-items: center; font: 600 16px/22px 'Roboto Flex', sans-serif; font-feature-settings: 'tnum'; } .ds-total-of { color: rgba(27,22,6,0.7); } .ds-total--off { border: 2px solid #F08A72; }"
+    },
+    {
+      "name": "Zustands-Chip",
+      "kind": "chip",
+      "refersTo": "stat-chip-selected",
+      "description": "Tippbarer Zähler, filtert die Liste darunter; Alarm-Variante für fehlende Karten.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip--alert\"><b>4</b> fehlen</button><button class=\"ds-chip\" aria-pressed=\"true\"><b>9</b> Proxies</button><button class=\"ds-chip\"><b>2</b> umstecken</button></div>",
+      "css": ".ds-chips { display: flex; gap: 8px; background: #121419; padding: 16px; } .ds-chip { height: 32px; padding: 0 16px; border-radius: 8px; border: 1px solid #3A3F4A; background: transparent; color: #ECE6D8; font: 600 14px/20px 'Roboto Flex', sans-serif; font-feature-settings: 'tnum'; cursor: pointer; } .ds-chip:hover { background: rgba(236,230,216,0.08); } .ds-chip:focus-visible { outline: 2px solid #E9C46A; outline-offset: 2px; } .ds-chip:active { background: rgba(236,230,216,0.12); } .ds-chip[aria-pressed=true] { background: #3B3424; color: #E9C46A; border-color: transparent; } .ds-chip--alert { color: #F7B4A3; border-color: rgba(240,138,114,0.55); } .ds-chip--alert[aria-pressed=true] { background: #45231B; color: #F7B4A3; }"
+    },
+    {
+      "name": "Abschnittskopf und Kartenzeile",
+      "kind": "custom",
+      "refersTo": "count-cell-present",
+      "description": "Decklistenbogen-Zeile: Anzahl, Artwork, Name mit Markierung, Typzeile, Haarlinie; Summe des Abschnitts in Kanariengelb.",
+      "html": "<div class=\"ds-list\"><div class=\"ds-section\"><span>Kreaturen</span><span class=\"ds-section-total\">24</span></div><div class=\"ds-row\"><span class=\"ds-cell\">1</span><span class=\"ds-thumb\"></span><span class=\"ds-text\"><span class=\"ds-name\">Cadric, Soul Kindler<span class=\"ds-tag\">Proxy</span></span><span class=\"ds-type\">Legendary Creature — Dwarf Wizard</span></span></div></div>",
+      "css": ".ds-list { background: #121419; color: #ECE6D8; font-family: 'Roboto Flex', sans-serif; font-feature-settings: 'tnum'; } .ds-section { display: flex; justify-content: space-between; align-items: flex-end; padding: 20px 16px 6px; font: 600 16px/22px 'Roboto Flex', sans-serif; } .ds-section-total { color: #E9C46A; } .ds-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px; border-top: 1px solid #262A33; margin-left: 16px; padding-left: 0; } .ds-cell { width: 28px; height: 28px; border-radius: 6px; background: #ECE6D8; color: #121419; display: inline-flex; align-items: center; justify-content: center; font: 700 14px/20px 'Roboto Flex', sans-serif; flex: none; } .ds-thumb { width: 56px; height: 41px; border-radius: 6px; background: #22262F; flex: none; } .ds-text { display: flex; flex-direction: column; min-width: 0; } .ds-name { font: 600 16px/22px 'Roboto Flex', sans-serif; } .ds-tag { margin-left: 6px; color: #E9C46A; font: 600 11px/16px 'Roboto Flex', sans-serif; letter-spacing: 0.02em; text-transform: uppercase; } .ds-type { color: #A8A294; font: 400 14px/20px 'Roboto Flex', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+    },
+    {
+      "name": "Umsteck-Richtung",
+      "kind": "custom",
+      "refersTo": "tag",
+      "description": "Von → Nach in der Umsteck-Liste: Herkunft gedämpft, Pfeil fett in Kanariengelb.",
+      "html": "<p class=\"ds-move\"><span class=\"ds-move-from\">Bulk: Rot</span><b class=\"ds-move-arrow\">  →  </b>Dáin of the Ancient Halls</p>",
+      "css": ".ds-move { margin: 0; padding: 16px; background: #121419; color: #ECE6D8; font: 400 14px/20px 'Roboto Flex', sans-serif; white-space: pre; } .ds-move-from { color: #A8A294; } .ds-move-arrow { color: #E9C46A; font-weight: 700; }"
+    },
+    {
+      "name": "Navigation Bar",
+      "kind": "nav",
+      "refersTo": "nav-item-selected",
+      "description": "Vier Reiter mit Strich-Icons; gewählt: gelbes Icon in Kanarien-Container-Pille.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item\" href=\"#\"><span class=\"ds-nav-pill\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M8 6H18V20H8Z M5 17V3H14\"/></svg></span>Sammlung</a><a class=\"ds-nav-item\" aria-current=\"page\" href=\"#\"><span class=\"ds-nav-pill\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M4 11H20V20H4Z M7 11V4H14V11 M11 7L17 6L17.5 11\"/></svg></span>Decks</a><a class=\"ds-nav-item\" href=\"#\"><span class=\"ds-nav-pill\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15 M9 8H15V16H9Z\"/></svg></span>Scannen</a><a class=\"ds-nav-item\" href=\"#\"><span class=\"ds-nav-pill\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M4 8H18 M14 4L18 8L14 12 M20 16H6 M10 12L6 16L10 20\"/></svg></span>Umstecken</a></nav>",
+      "css": ".ds-nav { display: flex; background: #171A20; padding: 12px 0 16px; } .ds-nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #A8A294; text-decoration: none; font: 600 12px/16px 'Roboto Flex', sans-serif; } .ds-nav-pill { width: 64px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; } .ds-nav-item:hover .ds-nav-pill { background: rgba(236,230,216,0.08); } .ds-nav-item:focus-visible { outline: 2px solid #E9C46A; outline-offset: 2px; } .ds-nav-item[aria-current=page] { color: #ECE6D8; } .ds-nav-item[aria-current=page] .ds-nav-pill { background: #3B3424; color: #E9C46A; }"
+    },
+    {
+      "name": "Deck-Kachel",
+      "kind": "card",
+      "refersTo": "deck-tile",
+      "description": "Commander-Artwork, Farbidentität unten rechts, Name und Kartenzahl (gelb vollständig, rot unvollständig).",
+      "html": "<div class=\"ds-tile\"><div class=\"ds-tile-art\"><span class=\"ds-pip\"></span><span class=\"ds-pip\"></span></div><div class=\"ds-tile-body\"><span class=\"ds-tile-name\">Dáin of the Ancient Halls</span><span class=\"ds-tile-count\">96/100</span><span class=\"ds-tile-status\">4 fehlen</span></div></div>",
+      "css": ".ds-tile { width: 180px; border-radius: 12px; overflow: hidden; background: #1C1F27; font-family: 'Roboto Flex', sans-serif; font-feature-settings: 'tnum'; } .ds-tile-art { position: relative; height: 131px; background: #22262F; display: flex; justify-content: flex-end; align-items: flex-end; gap: 3px; padding: 8px; box-sizing: border-box; } .ds-pip { width: 18px; height: 18px; border-radius: 50%; background: #ECE6D8; border: 1px solid rgba(0,0,0,0.5); } .ds-tile-body { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; } .ds-tile-name { color: #ECE6D8; font: 600 16px/22px 'Roboto Flex', sans-serif; } .ds-tile-count { color: #F08A72; font: 600 14px/20px 'Roboto Flex', sans-serif; } .ds-tile-status { color: #F7B4A3; font: 400 12px/16px 'Roboto Flex', sans-serif; }"
+    },
+    {
+      "name": "FAB",
+      "kind": "button",
+      "refersTo": "fab",
+      "description": "Hauptaktion eines Bildschirms in Kanariengelb.",
+      "html": "<button class=\"ds-fab\">Alle abhaken</button>",
+      "css": ".ds-fab { height: 56px; padding: 0 20px; border: none; border-radius: 16px; background: #E9C46A; color: #1B1606; font: 600 14px/20px 'Roboto Flex', sans-serif; cursor: pointer; } .ds-fab:hover { background: #F1CD76; } .ds-fab:focus-visible { outline: 2px solid #ECE6D8; outline-offset: 2px; } .ds-fab:active { background: #CBAA5A; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Der ausgefüllte Decklistenbogen",
+    "overview": "Card Manager bleibt gewohnte Android-Bedienung (Material 3 als Gerüst: Navigation Bar, Tabs, Sheets, Top-App-Bar), aber jede Liste ordnet sich wie ein Turnier-Decklistenbogen, auf dem schon geschrieben wurde: Anzahl vorne in einer festen Spalte, Summen in Kästen, Haarlinien zwischen den Zeilen, Spalten, die sich nie verschieben. Der Grund ist Tinten-Blauschwarz, der Text Papierweiß, und das einzige laute Signal ist das Kanariengelb eines Durchschlags: Es markiert Summen, Auswahl und die Hauptaktion. Lachsrot bedeutet ausschließlich „fehlt“ oder „Fehler“.\n\nDie Karten sind der Inhalt. Artwork (Scryfall `art_crop`) führt überall: als Hero hinter der Statusleiste im Deck-Detail, als Kachelbild in der Deck-Übersicht, als kleines Vorschaubild vor jedem Namen. Die Oberfläche tritt zurück, sie ist flach und tonal geschichtet, ohne Schatten auf Inhalten. Mana-Farben gehören den Daten (Symbole, Farbidentität, Diagramme), nie der Oberfläche.\n\nAbgelehnt ist die Kategorie-Standardzeile „Name, darunter graue Punkt-Zeile“ ohne feste Anzahl-Spalte, Material You (Farben aus dem Hintergrundbild) und jeder Hellmodus.",
+    "keyCharacteristics": [
+      "Nur dunkel, feste eigene Farben.",
+      "Anzahl als Kästchen in fester 30-dp-Spalte vor jeder Kartenzeile.",
+      "Kanariengelb nur für Summe, Auswahl, Hauptaktion; Lachsrot nur für Fehlendes.",
+      "Eine Schriftfamilie (Roboto Flex), Titel schmaler, Tabellenziffern überall.",
+      "Haarlinien statt Karten-Schatten."
+    ],
+    "rules": [
+      { "name": "The Durchschlag Rule", "body": "Kanariengelb steht nur auf Summen, Auswahl und der einen Hauptaktion eines Bildschirms. Ein gelbes Element, das nichts zählt, nichts gewählt hat und nichts auslöst, ist falsch.", "section": "colors" },
+      { "name": "The Rot-heißt-fehlt Rule", "body": "Lachsrot erscheint nur, wenn etwas fehlt oder fehlschlägt. Warnungen ohne Schaden sind Bernstein, Hinweise Himmelblau.", "section": "colors" },
+      { "name": "The Mana-gehört-den-Daten Rule", "body": "WUBRG-Farben kommen nur über Scryfall-Symbole und Auswertungsdiagramme ins Bild, nie als Flächen-, Text- oder Akzentfarbe der Oberfläche.", "section": "colors" },
+      { "name": "The Haarlinie-statt-Schatten Rule", "body": "Listen, Kacheln und Kästen tragen keinen Schatten. Was sich abheben soll, bekommt eine höhere Flächenstufe oder einen Rahmen.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do jede Kartenliste mit der Anzahl-Zelle in der 30-dp-Spalte beginnen, auch wenn die Anzahl 1 ist.",
+      "Do Zustand über die Füllung der Anzahl-Zelle zeigen (voll, getönt gerahmt, rot gerahmt) statt über Text.",
+      "Do Kanariengelb (#E9C46A) für Summen, Auswahl und die eine Hauptaktion verwenden.",
+      "Do Zeilen mit 1-dp-Haarlinien (#262A33) trennen und Tiefe über Flächenstufen zeigen.",
+      "Do Artwork als `art_crop` im Verhältnis 1,37 mit 6 dp Radius zeigen.",
+      "Do nur Theme-Schriftstile nutzen; Tabellenziffern sind darin schon gesetzt."
+    ],
+    "donts": [
+      "Don't Lachsrot (#F08A72) für etwas anderes als Fehlendes oder Fehler verwenden.",
+      "Don't Mana-Farben als Oberflächen- oder Akzentfarbe einsetzen.",
+      "Don't Schatten auf Listen, Kacheln oder Kästen legen.",
+      "Don't die Standardzeile „Name, darunter graue Punkt-Zeile“ ohne Anzahl-Spalte bauen.",
+      "Don't einen Hellmodus oder dynamische Farben (Material You) einführen.",
+      "Don't feste `sp`-Werte oder eine zweite Schriftfamilie einführen.",
+      "Don't gefüllte oder fremde Icon-Sets neben die Strich-Icons stellen, wo es ein eigenes Symbol gibt."
+    ]
+  }
+}

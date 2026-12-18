@@ -1,5 +1,24 @@
 package app.cardscanner.ui
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import app.cardscanner.data.MissingCard
+
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.remember
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.IconButton
@@ -98,96 +117,102 @@ fun DecksScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
         return
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Decks", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    "Ändern geht über Claude, den Namen ändert langes Drücken",
-                    style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
-                )
-            }
-            TextButton(onClick = viewModel::refresh) { Text("↻") }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Decks", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            IconButton(onClick = viewModel::refresh) { Icon(Icons.Filled.Refresh, contentDescription = "Neu laden") }
         }
         notice?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
         if (decks.isEmpty()) {
-            Text("Noch keine Decks geladen. Mit Verbindung zum Server ↻ tippen.", Modifier.padding(24.dp))
+            Text(
+                "Noch keine Decks geladen. Mit Verbindung zum Server oben rechts neu laden.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(24.dp),
+            )
         }
         val (built, ideas) = decks.partition { it.built }
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(160.dp),
+            columns = GridCells.Adaptive(170.dp),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            listOf("Decks" to built, "Deckideen" to ideas).forEach { (title, group) ->
+            listOf("Gebaut" to built, "Deckideen" to ideas).forEach { (title, group) ->
                 if (group.isEmpty()) return@forEach
                 item(key = "titel-$title", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+                    Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
+                        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text("${group.size}", style = MaterialTheme.typography.titleMedium, color = Ink.Canary)
+                    }
                 }
                 items(group, key = { it.id }) {
                     DeckTile(it, it.locationId?.let { id -> values[id] }, onClick = { selected = it.id }, onLongClick = { renaming = it })
+                }
+            }
+            if (decks.isNotEmpty()) {
+                item(key = "fuss", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        "Decklisten ändert Claude. Langes Drücken auf ein Deck ändert seinen Anzeigenamen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
             }
         }
     }
 }
 
+/** Was an einem Deck offen ist, in einer Zeile. Leer, wenn alles stimmt. */
+private fun Deck.statusLine(): String {
+    val toMove = missing.sumOf { it.toMove }
+    return listOfNotNull(
+        "$toBuy fehlen".takeIf { toBuy > 0 },
+        "$toMove umstecken".takeIf { toMove > 0 },
+        "${moves.size} offen".takeIf { moves.isNotEmpty() },
+    ).joinToString(" · ")
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DeckTile(deck: Deck, value: Double?, onClick: () -> Unit, onLongClick: () -> Unit) {
     val commanders = deck.commanders
-    Box(
-        Modifier.fillMaxWidth().aspectRatio(1.2f).clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF2A2A2A)).combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
-        // Artwork der Commander als Hintergrund, bei Partnern nebeneinander.
-        Row(Modifier.fillMaxSize()) {
-            commanders.forEach { ArtImage(it.image, it.name, Modifier.weight(1f).fillMaxHeight()) }
-        }
-        Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-            Text(
-                deck.displayName, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                if (commanders.isEmpty()) "${deck.name} · kein Commander" else deck.name,
-                color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Row(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
-                .padding(start = 10.dp, end = 8.dp, top = 16.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Column(Modifier.weight(1f)) {
-                val toMove = deck.missing.sumOf { it.toMove }
-                val status = listOfNotNull(
-                    "${deck.toBuy} zu beschaffen".takeIf { deck.toBuy > 0 },
-                    "$toMove umzustecken".takeIf { toMove > 0 },
-                    "${deck.moves.size} offen".takeIf { deck.moves.isNotEmpty() },
-                )
-                if (status.isNotEmpty()) {
-                    Text(
-                        status.joinToString(" · "), color = Color(0xFFFFCC80), style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+        // Artwork der Commander, bei Partnern nebeneinander; Farbidentität unten rechts im Bild.
+        Box(Modifier.fillMaxWidth().aspectRatio(ART_RATIO)) {
+            if (commanders.isEmpty()) {
+                Box(Modifier.fillMaxSize().background(Ink.Surface3), contentAlignment = Alignment.Center) {
+                    Icon(DeckBoxIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(40.dp))
                 }
-                Text(
-                    "${deck.cardCount}/100", color = if (deck.cardCount == 100) Color.White else Color(0xFFFF8A80),
-                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-                )
-                value?.let {
-                    Text(
-                        euro(it), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1, softWrap = false,
-                    )
+            } else {
+                Row(Modifier.fillMaxSize()) {
+                    commanders.forEach { ArtImage(it.image, it.name, Modifier.weight(1f).fillMaxHeight()) }
                 }
+                Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { ColorPips(identity(commanders), size = 18.dp) }
             }
-            if (commanders.isNotEmpty()) ColorPips(identity(commanders))
+        }
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)) {
+            Text(deck.displayName, style = MaterialTheme.typography.titleMedium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val complete = deck.cardCount == 100
+                Text(
+                    "${deck.cardCount}/100",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (complete) Ink.Canary else Ink.Salmon,
+                )
+                Spacer(Modifier.weight(1f))
+                value?.let { Text(euro(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+            }
+            val status = deck.statusLine()
+            if (status.isNotEmpty()) {
+                Text(status, style = MaterialTheme.typography.bodySmall, color = Ink.SalmonSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -200,13 +225,20 @@ private fun identity(commanders: List<DeckLine>): String {
 
 /** Farbidentität mit den offiziellen Symbolen. */
 @Composable
-private fun ColorPips(colors: String) {
+private fun ColorPips(colors: String, size: androidx.compose.ui.unit.Dp = 20.dp) {
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        colors.forEach { ManaSymbol("$it", Modifier.size(20.dp).border(1.dp, Color.Black.copy(alpha = 0.5f), CircleShape)) }
+        colors.forEach { ManaSymbol("$it", Modifier.size(size).border(1.dp, Color.Black.copy(alpha = 0.5f), CircleShape)) }
     }
 }
 
 private enum class DeckTab(val label: String) { LIST("Liste"), ANALYSIS("Auswertung"), OPEN("Offen"), NOTES("Notizen"), LOG("Protokoll") }
+
+/** Was die Zustands-Chips über der Liste auswählen. */
+private enum class LineFilter { ALL, MISSING, PROXY }
+
+/** Höhe des Artworks im Deck-Detail; es schrumpft beim Scrollen bis auf die Leiste. */
+private val HERO_HEIGHT = 210.dp
+private val BAR_HEIGHT = 64.dp
 
 @Composable
 private fun DeckDetail(
@@ -220,35 +252,134 @@ private fun DeckDetail(
     // Reiter lassen sich antippen oder seitlich durchwischen.
     val pager = rememberPagerState { DeckTab.entries.size }
     val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←") }
-            Column(Modifier.weight(1f)) {
-                Text(deck.displayName, style = MaterialTheme.typography.titleLarge)
-                Text(
-                    listOfNotNull(
-                        deck.name,
-                        if (deck.built) "Gebautes Deck" else "Deckidee",
-                        "${deck.cardCount}/100",
-                        value?.let { "Wert ${euro(it)} ohne Proxies" },
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
-                )
+    var filter by rememberSaveable { mutableStateOf(LineFilter.ALL) }
+    val density = LocalDensity.current
+    // Das Artwork läuft hinter die Statusleiste; Leiste und Höhe rechnen sie mit ein.
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val range = with(density) { (HERO_HEIGHT - BAR_HEIGHT).toPx() }
+    // 0 = Artwork ganz offen, range = auf die Leiste eingeklappt.
+    var collapse by remember { mutableFloatStateOf(0f) }
+    val connection = remember(range) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                // Nach oben wischen klappt erst das Artwork ein, dann scrollt die Liste.
+                if (available.y >= 0f) return Offset.Zero
+                val before = collapse
+                collapse = (collapse - available.y).coerceIn(0f, range)
+                return Offset(0f, -(collapse - before))
             }
-            IconButton(onClick = onRename) { Icon(Icons.Filled.Edit, "Anzeigename ändern") }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                // Am Listenanfang nach unten wischen klappt es wieder auf.
+                if (available.y <= 0f) return Offset.Zero
+                val before = collapse
+                collapse = (collapse - available.y).coerceIn(0f, range)
+                return Offset(0f, before - collapse)
+            }
         }
-        PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 8.dp) {
-            DeckTab.entries.forEach { t ->
-                val count = when (t) {
-                    DeckTab.OPEN -> deck.missing.size + deck.surplus.size + deck.plannedSwaps.size + deck.moves.size
-                    else -> 0
+    }
+    val progress = if (range > 0f) collapse / range else 0f
+    val missingCount = deck.missing.sumOf { it.missing }
+    val proxyCount = deck.lines.filter { it.section != Section.CANDIDATES && it.proxyPlanned }.sumOf { it.quantity }
+    val openCount = deck.missing.size + deck.surplus.size + deck.plannedSwaps.size + deck.moves.size
+
+    Column(Modifier.fillMaxSize().nestedScroll(connection)) {
+        // Kopf: Artwork mit Leiste darüber, Name und Farbidentität unten im Bild.
+        Box(Modifier.fillMaxWidth().height(with(density) { HERO_HEIGHT + statusBar - collapse.toDp() })) {
+            val commanders = deck.commanders
+            Row(Modifier.fillMaxSize()) {
+                commanders.forEach { ArtImage(it.image, it.name, Modifier.weight(1f).fillMaxHeight()) }
+                if (commanders.isEmpty()) Box(Modifier.fillMaxSize().background(Ink.Surface3))
+            }
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Ink.Ground.copy(alpha = 0.55f + 0.45f * progress),
+                        0.35f to Ink.Ground.copy(alpha = 0.1f + 0.9f * progress),
+                        0.55f to Ink.Ground.copy(alpha = 0.15f + 0.85f * progress),
+                        1f to Ink.Ground,
+                    ),
+                ),
+            )
+            Row(Modifier.fillMaxWidth().statusBarsPadding().height(BAR_HEIGHT).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") }
+                Text(
+                    deck.displayName,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).alpha(((progress - 0.6f) / 0.4f).coerceIn(0f, 1f)),
+                )
+                IconButton(onClick = onRename) { Icon(Icons.Filled.Edit, contentDescription = "Anzeigename ändern") }
+            }
+            Row(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    .alpha((1f - progress / 0.6f).coerceIn(0f, 1f)),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(deck.displayName, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        listOfNotNull(
+                            if (deck.built) "Gebautes Deck" else "Deckidee",
+                            value?.let { "${euro(it)} ohne Proxies" },
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Ink.Paper.copy(alpha = 0.78f),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Tab(selected = pager.currentPage == t.ordinal, onClick = { scope.launch { pager.animateScrollToPage(t.ordinal) } }, text = { Text(if (count > 0) "${t.label} ($count)" else t.label) })
+                if (deck.commanders.isNotEmpty()) {
+                    Box(Modifier.padding(start = 12.dp, bottom = 4.dp)) { ColorPips(identity(deck.commanders)) }
+                }
+            }
+        }
+        // Summenzeile wie auf dem Bogen: Gesamt im Kasten, daneben die Zustände zum Filtern.
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            horizontalArrangement = ChipSpacing,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TotalBox(deck.cardCount, 100)
+            StatChip(missingCount, "fehlen", filter == LineFilter.MISSING, alert = true, onClick = {
+                filter = if (filter == LineFilter.MISSING) LineFilter.ALL else LineFilter.MISSING
+                scope.launch { pager.animateScrollToPage(DeckTab.LIST.ordinal) }
+            })
+            StatChip(proxyCount, if (proxyCount == 1) "Proxy" else "Proxies", filter == LineFilter.PROXY, onClick = {
+                filter = if (filter == LineFilter.PROXY) LineFilter.ALL else LineFilter.PROXY
+                scope.launch { pager.animateScrollToPage(DeckTab.LIST.ordinal) }
+            })
+            StatChip(deck.moves.size, "umstecken", false, onClick = {
+                scope.launch { pager.animateScrollToPage(DeckTab.OPEN.ordinal) }
+            })
+        }
+        PrimaryScrollableTabRow(
+            selectedTabIndex = pager.currentPage,
+            edgePadding = 8.dp,
+            containerColor = MaterialTheme.colorScheme.background,
+            divider = { Hairline() },
+        ) {
+            DeckTab.entries.forEach { t ->
+                val count = if (t == DeckTab.OPEN) openCount else 0
+                Tab(
+                    selected = pager.currentPage == t.ordinal,
+                    onClick = { scope.launch { pager.animateScrollToPage(t.ordinal) } },
+                    selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = {
+                        Text(
+                            buildAnnotatedString {
+                                append(t.label)
+                                if (count > 0) withStyle(SpanStyle(color = Ink.Salmon, fontWeight = FontWeight.Bold)) { append("  $count") }
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    },
+                )
             }
         }
         HorizontalPager(pager, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
             when (DeckTab.entries[page]) {
-                DeckTab.LIST -> DeckList(deck, onShowCard)
+                DeckTab.LIST -> DeckList(deck, filter, onClearFilter = { filter = LineFilter.ALL }, onShowCard)
                 DeckTab.ANALYSIS -> DeckAnalysisView(deck, cards, value)
                 DeckTab.OPEN -> DeckOpen(deck)
                 DeckTab.NOTES -> Notes(deck.notes)
@@ -273,50 +404,104 @@ internal val TYPE_LABELS = linkedMapOf(
     "Land" to "Lands",
 )
 
+/** Zustand einer Zeile aus den fehlenden Karten: fehlt ganz, liegt frei woanders, ist da. */
+private fun lineState(line: DeckLine, missing: Map<String, MissingCard>): CountState {
+    val m = missing[line.name] ?: return if (line.proxyPlanned) CountState.PARTIAL else CountState.PRESENT
+    return if (m.toBuy > 0) CountState.MISSING else CountState.PARTIAL
+}
+
 @Composable
-private fun DeckList(deck: Deck, onShowCard: (String) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize()) {
-        if (deck.hints.isNotEmpty()) {
+private fun DeckList(deck: Deck, filter: LineFilter, onClearFilter: () -> Unit, onShowCard: (String) -> Unit) {
+    val missing = deck.missing.associateBy { it.name }
+    val lines = when (filter) {
+        LineFilter.ALL -> deck.lines
+        LineFilter.MISSING -> deck.lines.filter { it.name in missing }
+        LineFilter.PROXY -> deck.lines.filter { it.proxyPlanned }
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        if (deck.hints.isNotEmpty() && filter == LineFilter.ALL) {
             item("hinweise") {
-                Column(Modifier.padding(16.dp)) {
-                    deck.hints.forEach { Text("• $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge) }
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).fillMaxWidth()) {
+                    deck.hints.forEach { Text(it, color = Ink.SalmonSoft, style = MaterialTheme.typography.bodyMedium) }
                 }
             }
         }
-        lineGroup("Commander", deck.lines.filter { it.section == Section.COMMANDER }, onShowCard)
-        val main = deck.lines.filter { it.section == Section.DECK }
-        TYPE_LABELS.forEach { (type, label) -> lineGroup(label, main.filter { it.mainType == type }, onShowCard) }
-        lineGroup("Weitere", main.filter { it.mainType !in TYPE_LABELS }, onShowCard)
-        lineGroup("Kandidaten", deck.lines.filter { it.section == Section.CANDIDATES }, onShowCard)
+        if (filter != LineFilter.ALL) {
+            item("filter") {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (filter == LineFilter.MISSING) "Nur fehlende Karten" else "Nur Proxies",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onClearFilter) { Text("Alle zeigen") }
+                }
+            }
+            if (lines.isEmpty()) {
+                item("leer") {
+                    Text(
+                        if (filter == LineFilter.MISSING) "Nichts fehlt." else "Keine Proxies im Deck.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+        }
+        lineGroup("Commander", lines.filter { it.section == Section.COMMANDER }, missing, onShowCard)
+        val main = lines.filter { it.section == Section.DECK }
+        TYPE_LABELS.forEach { (type, label) -> lineGroup(label, main.filter { it.mainType == type }, missing, onShowCard) }
+        lineGroup("Weitere", main.filter { it.mainType !in TYPE_LABELS }, missing, onShowCard)
+        lineGroup("Kandidaten", lines.filter { it.section == Section.CANDIDATES }, emptyMap(), onShowCard)
     }
 }
 
-private fun LazyListScope.lineGroup(title: String, lines: List<DeckLine>, onShowCard: (String) -> Unit) {
+private fun LazyListScope.lineGroup(
+    title: String,
+    lines: List<DeckLine>,
+    missing: Map<String, MissingCard>,
+    onShowCard: (String) -> Unit,
+) {
     if (lines.isEmpty()) return
-    item(key = "gruppe-$title") {
-        Text(
-            "$title (${lines.sumOf { it.quantity }})",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
-        )
-    }
+    item(key = "gruppe-$title") { SectionHeader(title, lines.sumOf { it.quantity }) }
     items(lines.sortedBy { it.name }, key = { "$title-${it.oracleId}" }) { line ->
+        val state = lineState(line, missing)
+        Hairline(start = 16.dp)
         Row(
-            Modifier.fillMaxWidth().clickable { onShowCard(line.oracleId) }.padding(horizontal = 16.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable { onShowCard(line.oracleId) }
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Kandidaten stehen nicht im Deck; ihre Anzahl ist kein Bestand.
+            if (line.section == Section.CANDIDATES) {
+                Box(Modifier.width(COUNT_COLUMN))
+            } else {
+                Box(Modifier.width(COUNT_COLUMN)) { CountCell(line.quantity, state) }
+            }
+            Spacer(Modifier.width(12.dp))
             CardThumb(line.image, line.name, width = 56.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text((if (line.quantity > 1) "${line.quantity}× " else "") + line.name, fontWeight = FontWeight.Medium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        line.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (line.proxyPlanned) Tag("Proxy")
+                }
+                val m = missing[line.name]
                 Text(
-                    listOfNotNull(
-                        line.type.ifEmpty { null },
-                        "Proxy geplant".takeIf { line.proxyPlanned },
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium, color = Color.Gray, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    when {
+                        m == null -> line.type
+                        m.toBuy > 0 -> "Fehlt · zu beschaffen"
+                        else -> "Umstecken aus ${m.lying.joinToString(", ")}"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (m == null) MaterialTheme.colorScheme.onSurfaceVariant else Ink.SalmonSoft,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
+            Spacer(Modifier.width(8.dp))
             ManaCost(line.cost, size = 16.dp)
         }
     }
@@ -325,67 +510,69 @@ private fun LazyListScope.lineGroup(title: String, lines: List<DeckLine>, onShow
 
 // --- Auswertung ---
 
-/** Feste Farbe je Haupttyp (geprüfte Palette für dunklen Hintergrund, Reihenfolge nie verändern). */
 // --- Offen ---
 
+/** Eine Zeile im Reiter „Offen“: Anzahl-Kästchen, Text, Nebenzeile. */
 @Composable
-private fun Heading(title: String) {
-    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+private fun OpenRow(count: Int?, state: CountState, title: String, detail: String?, detailColor: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Hairline(start = 16.dp)
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(COUNT_COLUMN)) { if (count != null) CountCell(count, state) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = detailColor) }
+        }
+    }
 }
 
 @Composable
 private fun DeckOpen(deck: Deck) {
     val nothing = deck.missing.isEmpty() && deck.surplus.isEmpty() && deck.plannedSwaps.isEmpty() && deck.moves.isEmpty()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        if (nothing) Text("Nichts offen.")
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        if (nothing) {
+            item { Text("Nichts offen. Liste und Lagerort stimmen überein.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp)) }
+        }
         if (deck.missing.isNotEmpty()) {
-            Heading(if (deck.built) "Fehlt im Lagerort" else "Fehlt (frei verfügbar oder zu beschaffen)")
-            deck.missing.forEach { m ->
-                Column(Modifier.padding(bottom = 8.dp)) {
-                    Text((if (m.missing > 1) "${m.missing}× " else "") + m.name, fontWeight = FontWeight.Medium)
-                    if (m.toMove > 0) Text("${m.toMove} umzustecken aus: ${m.lying.joinToString(", ")}", style = MaterialTheme.typography.bodyMedium)
-                    if (m.toBuy > 0) {
-                        Text(
-                            "${m.toBuy} zu beschaffen" +
-                                if (m.onlyInOtherDecks.isNotEmpty()) " (steckt in ${m.onlyInOtherDecks.joinToString(", ")})" else "",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary,
-                        )
-                    }
-                }
+            item { SectionHeader(if (deck.built) "Fehlt im Lagerort" else "Fehlt", deck.missing.sumOf { it.missing }) }
+            items(deck.missing) { m ->
+                val detail = listOfNotNull(
+                    "${m.toMove} frei in ${m.lying.joinToString(", ")}".takeIf { m.toMove > 0 },
+                    ("${m.toBuy} zu beschaffen" + if (m.onlyInOtherDecks.isNotEmpty()) ", steckt in ${m.onlyInOtherDecks.joinToString(", ")}" else "")
+                        .takeIf { m.toBuy > 0 },
+                ).joinToString(" · ")
+                OpenRow(m.missing, if (m.toBuy > 0) CountState.MISSING else CountState.PARTIAL, m.name, detail, if (m.toBuy > 0) Ink.SalmonSoft else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (deck.surplus.isNotEmpty()) {
-            Heading("Im Lagerort, aber nicht auf der Liste")
-            deck.surplus.forEach { (name, n) -> Text((if (n > 1) "$n× " else "") + name) }
+            item { SectionHeader("Im Lagerort, nicht auf der Liste", deck.surplus.sumOf { it.second }) }
+            items(deck.surplus) { (name, n) -> OpenRow(n, CountState.PRESENT, name, null) }
         }
         if (deck.plannedSwaps.isNotEmpty()) {
-            Heading("Geplante Tausche")
-            deck.plannedSwaps.forEach { s ->
-                Column(Modifier.padding(bottom = 8.dp)) {
-                    Text("${s.out ?: "–"}  →  ${s.into ?: "–"}" + if (s.quantity > 1) " (${s.quantity}×)" else "", fontWeight = FontWeight.Medium)
-                    Text(
-                        listOfNotNull(
-                            if (s.possibleNow) "jetzt möglich, Claude fragen" else "${s.toBuy} zu beschaffen",
-                            "als Proxy geplant".takeIf { s.proxyPlanned },
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (s.possibleNow) MaterialTheme.colorScheme.tertiary else Color.Gray,
-                    )
-                    s.reason?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.Gray) }
-                }
+            item { SectionHeader("Geplante Tausche", deck.plannedSwaps.size) }
+            items(deck.plannedSwaps) { s ->
+                OpenRow(
+                    s.quantity, if (s.possibleNow) CountState.PARTIAL else CountState.MISSING,
+                    "${s.out ?: "–"}  →  ${s.into ?: "–"}",
+                    listOfNotNull(
+                        if (s.possibleNow) "jetzt möglich, Claude fragen" else "${s.toBuy} zu beschaffen",
+                        "als Proxy geplant".takeIf { s.proxyPlanned },
+                        s.reason,
+                    ).joinToString(" · "),
+                    if (s.possibleNow) Ink.Sky else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         if (deck.moves.isNotEmpty()) {
-            Heading("Umstecken (abhaken im Reiter Umstecken)")
-            deck.moves.forEach { m ->
-                Column(Modifier.padding(bottom = 8.dp)) {
-                    Text((if (m.quantity > 1) "${m.quantity}× " else "") + m.card, fontWeight = FontWeight.Medium)
-                    Text(
-                        listOfNotNull(m.printing.ifEmpty { null }, "Foil".takeIf { m.foil }, "Proxy".takeIf { m.proxy }).joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
-                    )
-                    Text("${m.source}  →  ${m.target}", style = MaterialTheme.typography.bodyLarge)
-                }
+            item { SectionHeader("Umstecken", deck.moves.sumOf { it.quantity }, trailing = "abhaken unter Umstecken") }
+            items(deck.moves) { m ->
+                OpenRow(
+                    m.quantity, CountState.PARTIAL, m.card,
+                    listOfNotNull(
+                        "${m.source} → ${m.target}",
+                        m.printing.ifEmpty { null }, "Foil".takeIf { m.foil }, "Proxy".takeIf { m.proxy },
+                    ).joinToString(" · "),
+                )
             }
         }
     }
@@ -503,7 +690,7 @@ private fun inline(text: String): AnnotatedString = buildAnnotatedString {
         when {
             bold.isNotEmpty() || bold2.isNotEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold.ifEmpty { bold2 }) }
             italic.isNotEmpty() -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(italic) }
-            else -> withStyle(SpanStyle(background = Color(0xFF333333))) { append(code) }
+            else -> withStyle(SpanStyle(background = Ink.Surface4)) { append(code) }
         }
         last = match.range.last + 1
     }
@@ -526,7 +713,7 @@ private fun DeckLog(deck: Deck) {
                 val time = runCatching {
                     OffsetDateTime.parse(entry.at).atZoneSameInstant(ZoneId.systemDefault()).format(TIME)
                 }.getOrDefault(entry.at)
-                Text("$time · ${entry.author}", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text("$time · ${entry.author}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(entry.text, style = MaterialTheme.typography.bodyLarge)
             }
             HorizontalDivider()
@@ -552,7 +739,7 @@ private fun RenameDeckDialog(deck: Deck, viewModel: CollectionViewModel, onDismi
                 )
                 Text(
                     "Leer lassen für „$default“. Der technische Name „${deck.name}“ bleibt.",
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },

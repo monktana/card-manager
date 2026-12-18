@@ -1,5 +1,9 @@
 package app.cardscanner.ui
 
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import android.Manifest
 import android.content.pm.PackageManager
 import android.util.Size
@@ -105,7 +109,7 @@ private fun SessionStartScreen(
             Text(
                 "${waiting.size} beendete Sitzung(en) mit ${waiting.sumOf { it.cards }} Karten warten auf den Server. " +
                     "Sie werden gesendet, sobald Netz da ist.",
-                style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB74D),
+                style = MaterialTheme.typography.bodySmall, color = Ink.Amber,
             )
         }
         LocationField(location, locations) {
@@ -135,7 +139,7 @@ private fun SessionStartScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Foil-Modus")
-                Text("Alles in dieser Sitzung gilt als Foil", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text("Alles in dieser Sitzung gilt als Foil", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = foil, onCheckedChange = { foil = it })
         }
@@ -146,7 +150,7 @@ private fun SessionStartScreen(
                 Text("Proxy-Modus")
                 Text(
                     if (proxiesLocation) "Im Lagerort Proxies ist alles Proxy" else "Alles in dieser Sitzung gilt als Proxy",
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Switch(checked = proxy || proxiesLocation, enabled = !proxiesLocation, onCheckedChange = { proxy = it })
@@ -184,7 +188,7 @@ private fun ScanSessionScreen(controller: ScanController, session: ScanSession, 
             )
         }
 
-        Column(Modifier.fillMaxWidth().background(Color(0xFF121212)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(Modifier.fillMaxWidth().background(Ink.Surface1).padding(horizontal = 12.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(
                     Modifier.weight(1f).combinedClickable(onClick = {}, onLongClick = { diagnostics = !diagnostics }),
@@ -192,7 +196,7 @@ private fun ScanSessionScreen(controller: ScanController, session: ScanSession, 
                     Text(session.locationLabel, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         (if (session.replaceDeck) "Ersetzen · " else "") + "${session.total} Karten in dieser Sitzung",
-                        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Button(onClick = { if (session.replaceDeck) confirmFinish = true else controller.finish() }) { Text("Beenden") }
@@ -220,7 +224,7 @@ private fun ScanSessionScreen(controller: ScanController, session: ScanSession, 
                     modifier = Modifier.weight(1f),
                 )
             }
-            state.message?.let { Text(it, color = Color(0xFFFFAB91), style = MaterialTheme.typography.bodyMedium) }
+            state.message?.let { Text(it, color = Ink.SalmonSoft, style = MaterialTheme.typography.bodyMedium) }
             if (diagnostics) Diagnostics(controller)
 
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
@@ -303,7 +307,7 @@ private fun StatusBar(
 @Composable
 private fun Diagnostics(controller: ScanController) {
     val state by controller.state.collectAsState()
-    Column(Modifier.fillMaxWidth().background(Color(0xFF1E1E1E)).padding(8.dp)) {
+    Column(Modifier.fillMaxWidth().background(Ink.Surface2).padding(8.dp)) {
         val p = state.parsed
         Text(
             "Diagnose · OCR ${state.ocrMs} ms · gelesen: " + (p?.let { "${it.setCode} ${it.number} ${it.language ?: "?"}" } ?: "–"),
@@ -311,7 +315,7 @@ private fun Diagnostics(controller: ScanController) {
         )
         OutlinedButton(onClick = controller::requestCapture) { Text("Nicht erkannt: Bild speichern") }
         LazyColumn(Modifier.heightIn(max = 120.dp)) {
-            items(state.rawLines) { Text(it, color = Color.Gray, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
+            items(state.rawLines) { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
@@ -333,7 +337,7 @@ private fun RecentRow(
             Text(entry.printedName ?: entry.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 "${entry.setCode.uppercase()} ${entry.collectorNumber} · ${entry.lang.uppercase()}",
-                style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row {
                 FilterChip(selected = scanned.foil, onClick = onFoil, label = { Text("Foil", style = MaterialTheme.typography.bodySmall) })
@@ -344,7 +348,7 @@ private fun RecentRow(
         TextButton(onClick = onMinus) { Text("−") }
         Text("${scanned.count}")
         TextButton(onClick = onPlus) { Text("+") }
-        TextButton(onClick = onDiscard) { Text("✕") }
+        IconButton(onClick = onDiscard) { Icon(Icons.Filled.Close, contentDescription = "Abbrechen") }
     }
 }
 

@@ -1,5 +1,9 @@
 package app.cardscanner.ui
 
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -59,11 +63,11 @@ fun CardDetailScreen(key: String, viewModel: CollectionViewModel, onClose: () ->
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onClose) { Text("←") }
+                IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") }
                 val nameDe = detail?.card?.nameDe
                 Column(Modifier.weight(1f)) {
                     Text((if (german) nameDe else null) ?: detail?.name ?: key, style = MaterialTheme.typography.titleLarge)
-                    (if (german) detail?.name?.takeIf { nameDe != null } else nameDe)?.let { Text(it, color = Color.Gray) }
+                    (if (german) detail?.name?.takeIf { nameDe != null } else nameDe)?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 LanguageMenu(german) {
                     german = it
@@ -122,12 +126,12 @@ private fun CardText(d: CardDetail, german: Boolean) {
         Text(card.type, Modifier.weight(1f), fontWeight = FontWeight.Medium)
         ManaCost(card.cost, size = 20.dp)
     }
-    card.stats?.let { Text(it, color = Color.Gray) }
+    card.stats?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     DetailHeading("Text")
     val text = if (german) card.textDe ?: card.text else card.text
     SymbolText(text.ifBlank { "–" }, style = MaterialTheme.typography.bodyLarge)
     if (german && card.textDe == null && card.text.isNotBlank()) {
-        Text("Keinen deutschen Text gefunden, hier steht der englische.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        Text("Keinen deutschen Text gefunden, hier steht der englische.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -163,12 +167,12 @@ private fun Copies(d: CardDetail, onEdit: (CollectionItem) -> Unit) {
                         "Proxy".takeIf { e.proxy },
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.Gray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("×${e.quantity}")
-                e.price?.let { Text(euro(it), style = MaterialTheme.typography.bodyMedium, color = Color.Gray) }
+                e.price?.let { Text(euro(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
         HorizontalDivider()
@@ -187,7 +191,7 @@ private fun DeckUses(d: CardDetail) {
                     if (use.section == Section.DECK) null else use.section.label,
                     "Proxy geplant".takeIf { use.proxyPlanned },
                 ).joinToString(" · "),
-                color = Color.Gray,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

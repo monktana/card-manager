@@ -136,7 +136,7 @@ private fun CardRow(card: ScryfallCard, detail: String?, onClick: () -> Unit) {
         Column {
             Text(card.printedName ?: card.name, fontWeight = FontWeight.Bold)
             if (card.printedName != null) Text(card.name, style = MaterialTheme.typography.bodyMedium)
-            detail?.takeIf { it != card.printedName }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.Gray) }
+            detail?.takeIf { it != card.printedName }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -164,7 +164,7 @@ private fun AddSheet(
                 SpacerW(16.dp)
                 Column {
                     Text(card.printedName ?: card.name, style = MaterialTheme.typography.titleMedium)
-                    Text("${card.setName} · ${card.setCode.uppercase()} ${card.collectorNumber} · ${card.lang.uppercase()}", color = Color.Gray)
+                    Text("${card.setName} · ${card.setCode.uppercase()} ${card.collectorNumber} · ${card.lang.uppercase()}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.height(16.dp))

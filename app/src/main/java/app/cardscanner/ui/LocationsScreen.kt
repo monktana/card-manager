@@ -87,14 +87,14 @@ fun LocationsScreen(viewModel: CollectionViewModel, activeSessionLocationId: Lon
                                 s.location.container?.label,
                             ).joinToString(" · ").ifEmpty { s.location.kind.label },
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.Gray,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             "${s.cardCount} Karten · ${s.entryCount} Einträge" +
                                 (if (s.location.isProxies) " · fester Lagerort, alles hier gilt als Proxy" else "") +
                                 (if (s.location.id == activeSessionLocationId) " · laufende Scan-Sitzung" else ""),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.Gray,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     HorizontalDivider()
@@ -189,7 +189,7 @@ private fun EditLocationDialog(
                         if (target?.isProxies == true) {
                             Text(
                                 "Echte Karten bleiben dabei echt, nur der Lagerort wird Proxies.",
-                                color = Color(0xFFFFB74D),
+                                color = Ink.Amber,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }

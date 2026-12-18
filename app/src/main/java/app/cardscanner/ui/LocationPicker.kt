@@ -255,7 +255,7 @@ private fun ContainerImage(container: Container?) {
         Container.FOLDER -> R.drawable.placeholder_folder
         null -> R.drawable.placeholder_deckbox
     }
-    Box(Modifier.fillMaxSize().background(Color(0xFF2A2A2A)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Ink.Surface3), contentAlignment = Alignment.Center) {
         Image(painterResource(drawable), null, Modifier.fillMaxSize(0.7f))
     }
 }
