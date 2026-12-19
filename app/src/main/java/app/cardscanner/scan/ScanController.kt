@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.UUID
+import java.io.IOException
 import java.util.concurrent.Executors
 
 /** Was der Scanner gerade tut; wird immer angezeigt, damit nie unklar ist, ob die App hängt. */
@@ -61,7 +61,7 @@ data class ScanUiState(
 class ScanController(
     context: Context,
     private val scope: CoroutineScope,
-    private val repository: CollectionRepository,
+    repository: CollectionRepository,
     private val scryfall: ScryfallClient,
 ) {
     private val _state = MutableStateFlow(ScanUiState())
@@ -70,7 +70,12 @@ class ScanController(
     val analysisExecutor = Executors.newSingleThreadExecutor()
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     private val diagnostics = SpikeLog(File(context.filesDir, "spike"))
-    private val sessions = SessionStore(File(context.filesDir, "session.json"))
+    private val sessions = SessionHolder(
+        SessionStore(File(context.filesDir, "session.json")), scope,
+        enqueue = repository::enqueueScan,
+        send = repository::flush,
+        onChange = { session -> _state.update { it.copy(session = session) } },
+    )
     private val feedback = Feedback(context)
 
     // Bis die Setliste geladen ist (oder wenn sie fehlt), wird jeder Set-Code angenommen.
@@ -84,7 +89,7 @@ class ScanController(
     val analyzer = ImageAnalysis.Analyzer(::analyze)
 
     init {
-        _state.update { it.copy(session = sessions.load()) }
+        _state.update { it.copy(session = sessions.current) }
         val loader = SetCatalogLoader(File(context.filesDir, "sets.txt"), scryfall)
         scope.launch {
             setCatalog = withContext(Dispatchers.IO) { loader.load() }
@@ -109,18 +114,13 @@ class ScanController(
 
     fun setProxy(proxy: Boolean) = updateSession { it.copy(proxy = proxy) }
 
-    /**
-     * Beendet die Sitzung: Sie kommt in die Warteschlange und wird gesendet, sobald Netz da ist.
-     * Erst die Warteschlange, dann die Sitzung löschen, damit bei einem Absturz dazwischen nichts verloren geht.
-     */
+    /** Beendet die Sitzung, siehe [SessionHolder.finish]. */
     fun finish() {
-        val s = _state.value.session ?: return
-        scope.launch {
-            if (s.cards.isNotEmpty() || s.replaceDeck) {
-                runCatching { repository.submitScan(s.toUpload(UUID.randomUUID().toString())) }
-            }
-            setSession(null)
+        try {
+            sessions.finish()
             _state.update { ScanUiState() }
+        } catch (e: IOException) {
+            message("Sitzung nicht beendet, sie bleibt offen: ${e.message}")
         }
     }
 
@@ -143,10 +143,7 @@ class ScanController(
         _state.value.session?.let { setSession(change(it)) }
     }
 
-    private fun setSession(session: ScanSession?) {
-        sessions.save(session)
-        _state.update { it.copy(session = session) }
-    }
+    private fun setSession(session: ScanSession?) = sessions.set(session)
 
     private fun message(text: String?) = _state.update { it.copy(message = text) }
 

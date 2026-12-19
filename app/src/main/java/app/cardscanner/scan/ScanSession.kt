@@ -8,9 +8,12 @@ import app.cardscanner.data.Container
 import app.cardscanner.data.LocationKind
 import app.cardscanner.data.ScanUpload
 import app.cardscanner.data.optStringOrNull
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.UUID
 
 /** Gescannte Exemplare einer Druckversion mit Foil und Proxy. */
 data class ScannedCard(val card: ScryfallCard, val foil: Boolean, val proxy: Boolean, val count: Int) {
@@ -155,5 +158,41 @@ class SessionStore(private val file: File) {
 
     fun save(session: ScanSession?) {
         if (session == null) file.delete() else file.writeText(session.toJson())
+    }
+}
+
+/**
+ * Hält die laufende Sitzung, sichert jede Änderung im [store] und übergibt sie beim Beenden an die
+ * Warteschlange. Ohne Android, damit es testbar ist. Alle Aufrufe kommen aus dem Main-Thread.
+ */
+class SessionHolder(
+    private val store: SessionStore,
+    private val scope: CoroutineScope,
+    /** Legt die Sitzung dauerhaft in die Warteschlange. */
+    private val enqueue: (ScanUpload) -> Unit,
+    /** Sendet die Warteschlange; kann dauern. */
+    private val send: suspend () -> Unit,
+    private val onChange: (ScanSession?) -> Unit,
+) {
+    var current: ScanSession? = store.load()
+        private set
+
+    fun set(session: ScanSession?) {
+        store.save(session)
+        current = session
+        onChange(session)
+    }
+
+    /**
+     * Beendet die Sitzung: Sie kommt in die Warteschlange und ist sofort geschlossen, gesendet wird danach.
+     * Dazwischen darf nichts warten. Sonst bleibt die Sitzung offen, und ein zweites „Beenden“ bucht alle
+     * Karten noch einmal. Wirft, wenn die Warteschlange nicht schreibbar ist; die Sitzung bleibt dann offen.
+     */
+    fun finish() {
+        val s = current ?: return
+        val upload = if (s.cards.isNotEmpty() || s.replaceDeck) s.toUpload(UUID.randomUUID().toString()) else null
+        upload?.let(enqueue)
+        set(null)
+        if (upload != null) scope.launch { runCatching { send() } }
     }
 }

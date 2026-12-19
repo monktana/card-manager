@@ -63,11 +63,10 @@ class CollectionRepository(
 
     // --- Scans ---
 
-    /** Legt eine abgeschlossene Sitzung in die Warteschlange und versucht sofort, sie zu senden. */
-    suspend fun submitScan(upload: ScanUpload) {
+    /** Legt eine abgeschlossene Sitzung in die Warteschlange. Gesendet wird sie mit [flush]. */
+    fun enqueueScan(upload: ScanUpload) {
         outbox.add(upload)
         _status.update { it.copy(pending = outbox.all()) }
-        flush()
     }
 
     /**
