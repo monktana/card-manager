@@ -35,6 +35,12 @@ Entschieden am 19.12.2026 (Grilling). Begriffe: `GLOSSARY.md` (App, Weboberfläc
 - **Einzelne Scans:** Die App schickt je Scan die Uhrzeit und ob er per Kamera oder „+1“ kam, und meldet manuelles Hinzufügen als solches.
 - **Anzeige:** im Web als Seite mit Filtern (Karte, Lagerort, Urheber, Zeitraum) und als Verlauf im Kartendetail, für Claude als lesendes MCP-Werkzeug. Nicht in der App. Kein „Rückgängig“.
 
+## Arbeitsweise
+
+- Ein Push auf `main` deployt über Coolify sofort. Jede Phase entsteht auf einem eigenen Branch und kommt erst nach Freigabe des Nutzers auf `main`.
+- Vor einer Datenbankänderung sichert der Server beim Start selbst (ab 0.13.1).
+- **Vor dem Übernehmen von Phase 15** muss der Nutzer in Coolify das Base Directory umstellen, sonst scheitert der Build.
+
 ## Phase 14: Buchungsprotokoll auf dem Server
 
 Zuerst und einzeln live, weil jede Buchung davor verloren ist.
@@ -77,4 +83,5 @@ Zuerst und einzeln live, weil jede Buchung davor verloren ist.
 - **Phase 14 Server 0.13.0:** fertig, 264 Tests grün, live seit 19.12.2026. Das Protokoll beginnt an diesem Tag. Statt an jeder Schreibstelle zu protokollieren, vergleicht `journal.py` die Sammlung vor und nach der Buchung. Ein Test spielt alle Posten nach und erhält genau den Bestand.
   - Die heutige App schickt nicht mit, ob gescannt oder von Hand hinzugefügt wurde. Beides steht bis Phase 18 als „Hinzugefügt“ im Protokoll, eine Inventur ist erkennbar.
   - Abhaken der Umsteck-Liste und Anzeigenamen ändern die Sammlung nicht und stehen nicht darin. Das Abhaken hat seinen Zeitpunkt schon an der Umsteck-Liste, der Anzeigename steht im Änderungsprotokoll.
-- **Phasen 15 bis 19:** offen.
+- **Server 0.13.1:** Sicherung vor jeder Datenbankumstellung.
+- **Phasen 15 bis 19:** offen. Als Nächstes Phase 15.

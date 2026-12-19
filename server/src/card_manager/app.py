@@ -25,7 +25,7 @@ VERSION = version("card-manager")
 def create_app(
     settings: Settings, clock: Callable[[], float] = time.time, backup_dir: Path | None = None
 ) -> Starlette:
-    db = Database(settings.db_path)
+    db = Database(settings.db_path, backup_dir)
     with db.transaction() as con:
         con.execute("INSERT INTO server_starts VALUES (?)", (datetime.now(UTC).isoformat(timespec="seconds"),))
 

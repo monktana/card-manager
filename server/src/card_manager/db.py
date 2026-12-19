@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from card_manager import carddb
+from card_manager import backup, carddb
 
 # Nur anhängen, nie ändern: Die Position ist die Datenbankversion.
 MIGRATIONS = [
@@ -140,14 +140,22 @@ MIGRATIONS = [
 
 
 class Database:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, backup_dir: Path | None = None):
+        """Hebt eine ältere Datenbank an. Mit `backup_dir` wird sie vorher gesichert, ohne Sicherung geht es nicht weiter."""
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         self.cards_path = carddb.path_for(path)
         carddb.ensure(self.cards_path)
         with self._connection() as con:
             con.execute("PRAGMA main.journal_mode = WAL")
-        self._migrate()
+        saved = self._save_before_migration(backup_dir) if backup_dir else None
+        try:
+            self._migrate()
+        except BaseException:
+            # Die Datenbank ist unverändert. Ohne Aufräumen käme bei jedem Neustart eine weitere Sicherung dazu.
+            if saved:
+                saved.unlink(missing_ok=True)
+            raise
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
@@ -171,6 +179,12 @@ class Database:
                 con.execute("ROLLBACK")
                 raise
             con.execute("COMMIT")
+
+    def _save_before_migration(self, backup_dir: Path) -> Path | None:
+        with self._connection() as con:
+            version = con.execute("PRAGMA user_version").fetchone()[0]
+        # 0 ist eine neue, leere Datenbank.
+        return backup.create(self.path, backup_dir) if 0 < version < len(MIGRATIONS) else None
 
     def _migrate(self) -> None:
         with self.transaction() as con:

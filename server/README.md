@@ -63,6 +63,8 @@ Ein weiterer Import braucht `--ersetzen` und verwirft Sammlung und Decklisten au
 
 Kartendaten (täglich) und Sicherung (nachts) laufen von selbst. Von Hand: `card-manager scryfall` und `card-manager backup`.
 
+Ein Push auf `main` deployt über Coolify sofort. Bringt die neue Version eine Datenbankänderung mit, sichert der Server beim Start zuerst nach `BACKUP_DIR` und stellt erst dann um. Scheitert die Sicherung, startet er nicht und die Daten bleiben unverändert.
+
 ## Sicherung wiederherstellen
 
 In Coolify die Anwendung stoppen, dann auf dem App-Server:

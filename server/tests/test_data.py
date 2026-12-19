@@ -263,3 +263,49 @@ def test_datenbank_aus_phase_0_wird_angehoben(tmp_path, monkeypatch):
     assert collection_import.status(new).total == 0
     with closing(sqlite3.connect(path)) as con:
         assert con.execute("PRAGMA user_version").fetchone()[0] == len(db_module.MIGRATIONS)
+
+
+@pytest.fixture
+def old_db(tmp_path, monkeypatch):
+    """Eine Datenbank, der die letzte Migration fehlt."""
+    path = tmp_path / "alt.db"
+    with monkeypatch.context() as m:
+        m.setattr(db_module, "MIGRATIONS", db_module.MIGRATIONS[:-1])
+        with Database(path).transaction() as con:
+            con.execute("INSERT INTO server_starts VALUES ('damals')")
+    return path
+
+
+def test_vor_einer_migration_wird_gesichert(old_db, tmp_path):
+    folder = tmp_path / "backups"
+    Database(old_db, folder)
+    [saved] = folder.glob("*.db")
+    with closing(sqlite3.connect(saved)) as con:
+        assert con.execute("PRAGMA user_version").fetchone()[0] == len(db_module.MIGRATIONS) - 1
+        assert con.execute("SELECT * FROM server_starts").fetchall() == [("damals",)]
+    Database(old_db, folder)
+    assert len(list(folder.glob("*.db"))) == 1
+
+
+def test_neue_datenbank_braucht_keine_sicherung(tmp_path):
+    Database(tmp_path / "neu.db", tmp_path / "backups")
+    assert not (tmp_path / "backups").exists()
+
+
+def test_ohne_sicherung_keine_migration(old_db, tmp_path):
+    blocked = tmp_path / "backups"
+    blocked.write_text("kein Ordner")
+    with pytest.raises(OSError):
+        Database(old_db, blocked)
+    with closing(sqlite3.connect(old_db)) as con:
+        assert con.execute("PRAGMA user_version").fetchone()[0] == len(db_module.MIGRATIONS) - 1
+
+
+def test_gescheiterte_migration_sammelt_keine_sicherungen(old_db, tmp_path, monkeypatch):
+    monkeypatch.setattr(db_module, "MIGRATIONS", [*db_module.MIGRATIONS[:-1], "KEIN SQL"])
+    for _ in range(2):
+        with pytest.raises(sqlite3.OperationalError):
+            Database(old_db, tmp_path / "backups")
+    assert list((tmp_path / "backups").iterdir()) == []
+    with closing(sqlite3.connect(old_db)) as con:
+        assert con.execute("PRAGMA user_version").fetchone()[0] == len(db_module.MIGRATIONS) - 1

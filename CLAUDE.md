@@ -46,6 +46,7 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/` (ab v4 auch
 - **Wantlists** werden abgeleitet, nicht gespeichert.
 - **Notizen (12.12.2026):** Jede Deckliste hat freien Markdown-Text für Spielplan, Erfahrungen und Entscheidungen. Claude pflegt ihn mit `notizen_schreiben` (nach Freigabe, immer der ganze Text). Der vorige Stand bleibt in `note_versions`. Die App zeigt sie seit v2 im Deck-Detail, nur zum Lesen.
 - **Backup:** nächtliche Sicherung auf die Serverplatte (14 Tage) plus Hetzner-Server-Backups. Nicht auf ein angehängtes Volume, denn das ist in den Hetzner-Backups nicht enthalten.
+- **Deployment (19.12.2026):** Ein Push auf `main` deployt über Coolify sofort. Deshalb auf Branches entwickeln und erst nach Freigabe des Nutzers übernehmen. Vor einer Datenbankänderung sichert der Server beim Start selbst (ab 0.13.1), ohne Sicherung stellt er nicht um.
 - **Unter Vorbehalt:** Tausch-Logik, Varianten und Änderungsprotokoll werden in der Praxis getestet und angepasst.
 
 **v1:** Server, Import, MCP-Werkzeuge (lesen und schreiben), App als Client, Umsteck-Liste, Mehrfach-Verschieben, neue Projektanweisungen. Der Managementchat entfällt. Decklisten ändert Claude, die App nur über den Lagerort (siehe oben).
@@ -72,7 +73,7 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/` (ab v4 auch
 - **Sammeländerung** nur im Web: viele verschiedene Änderungen vormerken, prüfen und zusammen buchen, alles oder nichts. Einträge lassen sich auch über eine eingefügte Liste markieren.
 - **Buchungsprotokoll:** Jede Änderung an Sammlung und Lagerorten wird mit Urheber (App, Web, Claude, Import) und Anzahl vorher → nachher protokolliert, unbegrenzt. Kein „Rückgängig“. Serverseitig fertig (0.13.0): Code, der Einträge oder Lagerorte ändert, muss in `journal.booking` laufen.
 
-**Stand und offene Punkte:** `docs/plan-v4.md`, davor `docs/plan-v3.md`. Server 0.13.0.
+**Stand und offene Punkte:** `docs/plan-v4.md`, davor `docs/plan-v3.md`. Server 0.13.1.
 
 **Nicht geplant:** Preisverlauf, Combos, Bracket-Prüfung, Starthand-Simulation, Handel, mehrere Nutzer, Zustand von Karten.
 

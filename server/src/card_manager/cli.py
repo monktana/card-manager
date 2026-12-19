@@ -35,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Sicherung:", backup.create(db_path, backup_dir_from()))
         return 0
 
-    db = Database(db_path)
+    db = Database(db_path, backup_dir_from())
     if args.command == "scryfall":
         print(scryfall.refresh(db))
     elif args.command == "status":
