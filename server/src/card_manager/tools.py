@@ -11,7 +11,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
-from card_manager import changes, queries, scryfall
+from card_manager import changes, journal, queries, scryfall
 from card_manager.db import Database
 from card_manager.names import CardNames, CardsMissing, UnknownCard
 from card_manager.queries import BadRequest, ColorMode, NotFound, Sort
@@ -34,6 +34,8 @@ Begriffe:
   frag den Nutzer nach einem Bulk-Lagerort und gib ihn als ziel an.
 - Geplanter Tausch: freigegeben, aber die neue Karte ist noch nicht frei. Die alte bleibt so lange im Deck.
 - Umsteck-Liste: was der Nutzer nach einem Tausch noch von Hand umstecken muss.
+- Buchungsprotokoll: jede Änderung an Sammlung und Lagerorten mit Anzahl vorher und nachher. Das Änderungsprotokoll
+  gehört dagegen zu einer Deckliste.
 
 Regeln für Änderungen:
 1. Ändere nur, was der Nutzer in diesem Chat ausdrücklich freigegeben hat. Zustimmung zu einer Idee ist noch keine
@@ -247,6 +249,26 @@ def register(server: MCPServer, db: Database) -> None:
     def aenderungsprotokoll(deck: str, limit: Limit = 20) -> list[dict]:
         """Was an einer Deckliste geändert wurde, das Neueste zuerst."""
         return queries.changelog(db, deck, limit)
+
+    @reading("Buchungsprotokoll")
+    def buchungsprotokoll(
+        karte: Annotated[str | None, Field(description="Genauer Kartenname, englisch oder deutsch")] = None,
+        lagerort: Annotated[str | None, Field(description="Genauer Name: „Box 1“ oder „Deck: aang“")] = None,
+        wer: Literal["App", "Web", "Claude", "Import"] | None = None,
+        von: Annotated[str | None, Field(description="Datum oder Zeitpunkt, z. B. „2026-12-19“ (deutsche Zeit)")] = None,
+        bis: Annotated[str | None, Field(description="Wie von. Ein Datum schließt den Tag ein")] = None,
+        nummer: Annotated[int | None, Field(description="Eine Buchung vollständig, mit allen einzelnen Scans")] = None,
+        limit: Limit = 20,
+        vor: Annotated[int | None, Field(description="Zum Weiterblättern: weiter_mit_vor der letzten Antwort")] = None,
+    ) -> dict:
+        """Jede Änderung an Sammlung und Lagerorten mit Anzahl vorher und nachher, das Neueste zuerst.
+
+        Damit lässt sich klären, wann und wodurch sich ein Bestand geändert hat, z. B. bei doppelt gebuchten Scans.
+        Zeiten stehen in UTC. Was vor Einführung des Protokolls geschah, fehlt. Mit karte oder lagerort stehen nur die
+        passenden Posten da, „weitere_posten“ zählt die übrigen. Für Decklisten gibt es aenderungsprotokoll.
+        """
+        oracle_id = names.resolve(karte) if karte else None
+        return journal.read(db, journal.Filter(nummer, oracle_id, lagerort, wer, von, bis, vor), limit)
 
     # --- Tausch ---
 

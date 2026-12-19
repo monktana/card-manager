@@ -7,14 +7,15 @@ Jede Änderung trägt eine ID. Kommt dieselbe ID noch einmal, gilt das Ergebnis 
 
 import json
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from card_manager import catalog, changes, decks, queries
+from card_manager import catalog, changes, decks, journal, queries
 from card_manager.db import Database
 
 AUTHOR = "App"
+INVENTORY = "Inventur"
 PROXIES = ("bulk", "Proxies")
 KEEP_REQUESTS = timedelta(days=30)
 
@@ -62,8 +63,14 @@ class ScanItem:
 # --- Ablauf ---
 
 
-def run(db: Database, key: str, change: Callable[["Booking"], dict]) -> dict:
-    """Führt eine Änderung genau einmal aus und gibt Ergebnis und neuen Stand zurück."""
+def run(
+    db: Database, key: str, kind: str, change: Callable[["Booking"], dict],
+    scans: Sequence[journal.SingleScan] = (),
+) -> dict:
+    """Führt eine Änderung genau einmal aus und gibt Ergebnis und neuen Stand zurück.
+
+    `kind` ist die Art der Buchung, wie sie im Buchungsprotokoll steht.
+    """
     with db.transaction() as con:
         oldest = (datetime.now(UTC) - KEEP_REQUESTS).isoformat(timespec="seconds")
         con.execute("DELETE FROM api_requests WHERE at < ?", (oldest,))
@@ -71,9 +78,10 @@ def run(db: Database, key: str, change: Callable[["Booking"], dict]) -> dict:
         if done:
             result = json.loads(done[0]) | {"wiederholt": True}
         else:
-            booking = Booking(con)
-            result = change(booking)
-            booking.finish()
+            with journal.booking(con, AUTHOR, kind, request_key=key, scans=scans, always=kind == INVENTORY):
+                booking = Booking(con)
+                result = change(booking)
+                booking.finish()
             con.execute("INSERT INTO api_requests VALUES (?, ?, ?)", (key, json.dumps(result), _now()))
         return {"ergebnis": result, "stand": snapshot(con)}
 

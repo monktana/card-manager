@@ -74,4 +74,7 @@ Zuerst und einzeln live, weil jede Buchung davor verloren ist.
 
 ## Stand
 
-Geplant, noch nichts umgesetzt (19.12.2026).
+- **Phase 14 Server 0.13.0:** fertig, 264 Tests grün, noch nicht deployt (19.12.2026). Statt an jeder Schreibstelle zu protokollieren, vergleicht `journal.py` die Sammlung vor und nach der Buchung. Ein Test spielt alle Posten nach und erhält genau den Bestand.
+  - Die heutige App schickt nicht mit, ob gescannt oder von Hand hinzugefügt wurde. Beides steht bis Phase 18 als „Hinzugefügt“ im Protokoll, eine Inventur ist erkennbar.
+  - Abhaken der Umsteck-Liste und Anzeigenamen ändern die Sammlung nicht und stehen nicht darin. Das Abhaken hat seinen Zeitpunkt schon an der Umsteck-Liste, der Anzeigename steht im Änderungsprotokoll.
+- **Phasen 15 bis 19:** offen.

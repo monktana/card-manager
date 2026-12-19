@@ -269,7 +269,7 @@ def test_farbsymbole():
 
 READING = {
     "sammlung_suchen", "karte_lesen", "karten_suchen", "decklisten_auflisten", "deckliste_lesen", "auswertung",
-    "aenderungsprotokoll", "tausch_pruefen", "umsteck_liste",
+    "aenderungsprotokoll", "buchungsprotokoll", "tausch_pruefen", "umsteck_liste",
 }
 WRITING = {
     "tauschen", "geplanten_tausch_abschliessen", "umstecken_abhaken", "kandidat_setzen", "kandidat_entfernen",

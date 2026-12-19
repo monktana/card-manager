@@ -109,6 +109,33 @@ MIGRATIONS = [
     CREATE INDEX entries_oracle ON entries (oracle_id);
     CREATE INDEX entries_location ON entries (location_id);
     """,
+    # Buchungsprotokoll. Namen stehen so darin, wie sie bei der Buchung waren, darum keine Verweise auf Lagerorte.
+    """
+    CREATE TABLE bookings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, author TEXT NOT NULL, kind TEXT NOT NULL,
+        reason TEXT, request_key TEXT
+    );
+    CREATE TABLE booking_lines (
+        id INTEGER PRIMARY KEY, booking_id INTEGER NOT NULL REFERENCES bookings (id),
+        scryfall_id TEXT NOT NULL, oracle_id TEXT NOT NULL, name TEXT NOT NULL, printing TEXT NOT NULL,
+        foil INTEGER NOT NULL, proxy INTEGER NOT NULL, location_kind TEXT NOT NULL, location_name TEXT NOT NULL,
+        quantity_before INTEGER NOT NULL, quantity_after INTEGER NOT NULL
+    );
+    CREATE INDEX booking_lines_booking ON booking_lines (booking_id);
+    CREATE INDEX booking_lines_oracle ON booking_lines (oracle_id);
+    CREATE TABLE booking_locations (
+        id INTEGER PRIMARY KEY, booking_id INTEGER NOT NULL REFERENCES bookings (id),
+        kind_before TEXT, name_before TEXT, container_before TEXT,
+        kind_after TEXT, name_after TEXT, container_after TEXT
+    );
+    CREATE INDEX booking_locations_booking ON booking_locations (booking_id);
+    CREATE TABLE booking_scans (
+        id INTEGER PRIMARY KEY, booking_id INTEGER NOT NULL REFERENCES bookings (id), at TEXT NOT NULL,
+        scryfall_id TEXT NOT NULL, name TEXT NOT NULL, printing TEXT NOT NULL, foil INTEGER NOT NULL,
+        proxy INTEGER NOT NULL, source TEXT NOT NULL
+    );
+    CREATE INDEX booking_scans_booking ON booking_scans (booking_id);
+    """,
 ]
 
 

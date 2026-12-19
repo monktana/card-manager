@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from card_manager import queries
+from card_manager import journal, queries
 from card_manager.db import Database
 from card_manager.names import CardNames, UnknownCard, fold
 from card_manager.queries import Copy, location_label
@@ -80,8 +80,10 @@ def swap(db: Database, names: CardNames, deck_name: str, swaps: list[Swap], reas
         deck = _deck(con, deck_name)
         _reject_repeat(con, ["tausch", deck["id"], [asdict(s) for s in swaps]], again)
         done = []
-        for wish, card in zip(swaps, cards, strict=True):
-            done.append(_plan(con, deck, wish, card, reason) if wish.planned else _execute(con, deck, wish, card, reason))
+        with journal.booking(con, AUTHOR, "Tausch", reason):
+            for wish, card in zip(swaps, cards, strict=True):
+                act = _plan if wish.planned else _execute
+                done.append(act(con, deck, wish, card, reason))
         return {"deck": deck["name"], "tausche": done, **_after(con, deck)}
 
 
@@ -141,7 +143,8 @@ def finish_planned(
                 quantity=row["quantity"], copy_in=copy_in, copy_out=copy_out, proxy_planned=bool(row["proxy_planned"]),
                 target=target,
             )
-            result["tausche"] = [_execute(con, deck, wish, cards, reason)]
+            with journal.booking(con, AUTHOR, "Geplanter Tausch", reason):
+                result["tausche"] = [_execute(con, deck, wish, cards, reason)]
         else:
             _log(con, deck, f"Geplanter Tausch verworfen: {_title(cards, row['quantity'])}. {reason}")
             result["verworfen"] = _title(cards, row["quantity"])

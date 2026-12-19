@@ -45,6 +45,12 @@ uv run uvicorn card_manager.app:from_env --factory
 
 Alle Pfade unter `/api`, mit `Authorization: Bearer <APP_TOKEN>`. `GET /api/stand` liefert Lagerorte, Einträge und die offene Umsteck-Liste. Änderungen sind `POST` mit JSON und dem Kopf `Idempotency-Key`. Sie antworten mit `ergebnis` und dem neuen `stand`, und dieselbe ID wird nur einmal gebucht: `scan`, `eintrag/aendern`, `verschieben`, `loeschen`, `lagerort/anlegen`, `lagerort/aendern`, `lagerort/loeschen`, `umstecken/abhaken`, `deck/anzeigename`. Was die App in ein gebautes Deck bucht oder herausnimmt, ändert dessen Deckliste mit, nur den Commander nicht. Jede Buchung braucht einen Lagerort, eine Inventur zusätzlich `rest_nach` (Bulk), ein neues Deck einen oder zwei Commander. Die Modelle stehen in `src/card_manager/api.py`.
 
+`GET /api/buchungen` liest das Buchungsprotokoll, die neueste Buchung zuerst. Filter: `oracle_id`, `lagerort` (genauer Name), `wer`, `von`, `bis`, `nummer` (eine Buchung vollständig), `limit` und `vor` zum Blättern. `scan` nimmt dafür optional `herkunft` (`scan` oder `manuell`) und `scans` an, die einzelnen Schritte der Sitzung mit `wann`, `scryfall_id`, `name`, `foil`, `proxy` und `quelle` (`kamera`, `plus`, `minus`).
+
+## Buchungsprotokoll
+
+Jede Änderung an Einträgen und Lagerorten läuft in `journal.booking(...)` (`src/card_manager/journal.py`). Es vergleicht die Sammlung vorher und nachher und schreibt den Unterschied in derselben Transaktion. Neuer Code, der `entries` oder `locations` ändert, muss ebenfalls darin laufen.
+
 ## Sammlung importieren
 
 `sammlung.csv` aus der App nach `/mnt/app-data/card-manager/` auf den Server kopieren, dann in Coolify im *Terminal* der Anwendung:

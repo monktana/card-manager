@@ -6,10 +6,12 @@ oft wiederholen, danach würde er alles verwerfen, was seitdem auf dem Server ge
 
 import csv
 import io
+import sqlite3
 from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from card_manager import journal
 from card_manager.db import Database
 
 COLUMNS = {"scryfall_id", "oracle_id", "name", "foil", "proxy", "anzahl", "art", "lagerort", "hinzugefuegt"}
@@ -77,45 +79,50 @@ def run(db: Database, rows: list[Row]) -> Report:
     """Alles oder nichts."""
     now = datetime.now(UTC).isoformat(timespec="seconds")
     with db.transaction() as con:
-        for table in ("decklists", "entries", "locations"):
-            con.execute(f"DELETE FROM {table}")
-
-        ids: dict[tuple[str, str], int] = {}
-        for kind, name in sorted({row.location for row in rows}):
-            ids[(kind, name)] = con.execute(
-                "INSERT INTO locations (kind, name, container) VALUES (?, ?, ?)",
-                (kind, name, "box" if kind == "bulk" else None),
-            ).lastrowid
-        for row in rows:
-            con.execute(
-                """INSERT INTO entries (scryfall_id, oracle_id, name, foil, proxy, location_id, quantity, added_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                   ON CONFLICT DO UPDATE SET quantity = quantity + excluded.quantity,
-                                             added_at = MIN(added_at, excluded.added_at)""",
-                (row.scryfall_id, row.oracle_id, row.name, row.foil, row.proxy,
-                 ids[row.location], row.quantity, row.added_at),
-            )
-        for (kind, name), location_id in ids.items():
-            if kind != "deck":
-                continue
-            deck_id = con.execute(
-                "INSERT INTO decklists (name, location_id, created_at) VALUES (?, ?, ?)", (name, location_id, now)
-            ).lastrowid
-            con.execute(
-                """INSERT INTO decklist_lines (decklist_id, oracle_id, name, section, quantity, proxy_planned)
-                   SELECT ?, oracle_id, MIN(name), 'deck', SUM(quantity), MIN(proxy)
-                   FROM entries WHERE location_id = ? GROUP BY oracle_id""",
-                (deck_id, location_id),
-            )
-            con.execute(
-                "INSERT INTO changelog (decklist_id, at, author, text) VALUES (?, ?, 'Import', ?)",
-                (deck_id, now, "Deckliste aus dem Lagerort übernommen."),
-            )
+        with journal.booking(con, "Import", "Import", rebuilt=True):
+            _replace_all(con, rows, now)
         report = _report(con)
         expected = sum(row.quantity for row in rows)
         if report.total != expected:
             raise InvalidFile(f"{report.total} Karten gespeichert, aber {expected} in der Datei.")
     return report
+
+
+def _replace_all(con: sqlite3.Connection, rows: list[Row], now: str) -> None:
+    for table in ("decklists", "entries", "locations"):
+        con.execute(f"DELETE FROM {table}")
+
+    ids: dict[tuple[str, str], int] = {}
+    for kind, name in sorted({row.location for row in rows}):
+        ids[(kind, name)] = con.execute(
+            "INSERT INTO locations (kind, name, container) VALUES (?, ?, ?)",
+            (kind, name, "box" if kind == "bulk" else None),
+        ).lastrowid
+    for row in rows:
+        con.execute(
+            """INSERT INTO entries (scryfall_id, oracle_id, name, foil, proxy, location_id, quantity, added_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT DO UPDATE SET quantity = quantity + excluded.quantity,
+                                         added_at = MIN(added_at, excluded.added_at)""",
+            (row.scryfall_id, row.oracle_id, row.name, row.foil, row.proxy,
+             ids[row.location], row.quantity, row.added_at),
+        )
+    for (kind, name), location_id in ids.items():
+        if kind != "deck":
+            continue
+        deck_id = con.execute(
+            "INSERT INTO decklists (name, location_id, created_at) VALUES (?, ?, ?)", (name, location_id, now)
+        ).lastrowid
+        con.execute(
+            """INSERT INTO decklist_lines (decklist_id, oracle_id, name, section, quantity, proxy_planned)
+               SELECT ?, oracle_id, MIN(name), 'deck', SUM(quantity), MIN(proxy)
+               FROM entries WHERE location_id = ? GROUP BY oracle_id""",
+            (deck_id, location_id),
+        )
+        con.execute(
+            "INSERT INTO changelog (decklist_id, at, author, text) VALUES (?, ?, 'Import', ?)",
+            (deck_id, now, "Deckliste aus dem Lagerort übernommen."),
+        )
 
 
 def status(db: Database) -> Report:

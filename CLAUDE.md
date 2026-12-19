@@ -66,13 +66,13 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/` (ab v4 auch
 - **Commander-Zeile geschützt:** Buchungen der App nehmen nie den Commander aus der Deckliste, ein fehlendes Exemplar ist dann eine fehlende Karte.
 - **Neues App-Logo:** offene Deckbox mit drei gefächerten Karten.
 
-**v4 (beschlossen 19.12.2026, noch nicht umgesetzt, siehe `docs/plan-v4.md`):**
+**v4 (beschlossen 19.12.2026, in Arbeit, siehe `docs/plan-v4.md`):**
 - **Weboberfläche** für den Desktop (`docs/adr/0003-weboberflaeche-im-server-mit-eigener-filterlogik.md`): React, TypeScript und Vite, vom bestehenden Server ausgeliefert. Sie kann alles, was die App kann, außer Scan-Sitzungen, Inventur und Diagnose. Decklisten ändert weiter nur Claude. Anmeldung mit `LOGIN_PASSWORD` und Sitzungs-Cookie, kein Offline-Betrieb.
 - **Filterregeln doppelt:** Filter, Suche und Sortierung gibt es in Kotlin und TypeScript. Änderungen immer an beiden, mit denselben Testfällen.
 - **Sammeländerung** nur im Web: viele verschiedene Änderungen vormerken, prüfen und zusammen buchen, alles oder nichts. Einträge lassen sich auch über eine eingefügte Liste markieren.
-- **Buchungsprotokoll:** Jede Änderung an Sammlung und Lagerorten wird mit Urheber (App, Web, Claude, Import) und Anzahl vorher → nachher protokolliert, unbegrenzt. Kommt als Erstes. Kein „Rückgängig“.
+- **Buchungsprotokoll:** Jede Änderung an Sammlung und Lagerorten wird mit Urheber (App, Web, Claude, Import) und Anzahl vorher → nachher protokolliert, unbegrenzt. Kein „Rückgängig“. Serverseitig fertig (0.13.0): Code, der Einträge oder Lagerorte ändert, muss in `journal.booking` laufen.
 
-**Stand und offene Punkte:** `docs/plan-v4.md`, davor `docs/plan-v3.md`. Server 0.12.0.
+**Stand und offene Punkte:** `docs/plan-v4.md`, davor `docs/plan-v3.md`. Server 0.13.0 (noch nicht deployt, live ist 0.12.0).
 
 **Nicht geplant:** Preisverlauf, Combos, Bracket-Prüfung, Starthand-Simulation, Handel, mehrere Nutzer, Zustand von Karten.
 
