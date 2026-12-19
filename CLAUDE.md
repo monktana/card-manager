@@ -32,7 +32,7 @@ Android-App (nur Pixel 9, nur privat) zum Scannen von Magic-Karten in einer Hand
 
 ## Umbau zum card-manager (beschlossen 11.12.2026, umgestellt 12.12.2026)
 
-Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/`. Seit der Umstellung ist der Server führend, bei Widersprüchen zu den Abschnitten oben geht dieser Abschnitt vor. `scripts/scryfall` liegt archiviert unter `../scripts/archiv/scryfall`. Reihenfolge: `docs/plan-v1.md`. Begründung: `docs/adr/0001-server-ist-fuehrend-claude-per-mcp.md`.
+Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/` (ab v4 auch `web/`). Seit der Umstellung ist der Server führend, bei Widersprüchen zu den Abschnitten oben geht dieser Abschnitt vor. `scripts/scryfall` liegt archiviert unter `../scripts/archiv/scryfall`. Reihenfolge: `docs/plan-v1.md`. Begründung: `docs/adr/0001-server-ist-fuehrend-claude-per-mcp.md`.
 
 - **Führend ist der Server:** Python (FastAPI, MCP-SDK) mit SQLite, per Coolify auf dem Hetzner-App-Server, eigener Ein-Nutzer-OAuth-Flow. Die Domain kommt aus der Konfiguration, nie aus dem Code. Das Claude-Projekt greift per Remote-MCP-Connector zu, die App per API-Token.
 - **App als Client:** Room ist nur noch lokale Kopie. Ansehen geht offline, Bearbeiten nur online. Die Scan-Erkennung fragt weiter direkt bei Scryfall an, Scans warten bei fehlendem Netz in einer Warteschlange.
@@ -66,9 +66,15 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/`. Seit der U
 - **Commander-Zeile geschützt:** Buchungen der App nehmen nie den Commander aus der Deckliste, ein fehlendes Exemplar ist dann eine fehlende Karte.
 - **Neues App-Logo:** offene Deckbox mit drei gefächerten Karten.
 
-**Stand und offene Punkte:** `docs/plan-v3.md`. Server 0.12.0.
+**v4 (beschlossen 19.12.2026, noch nicht umgesetzt, siehe `docs/plan-v4.md`):**
+- **Weboberfläche** für den Desktop (`docs/adr/0003-weboberflaeche-im-server-mit-eigener-filterlogik.md`): React, TypeScript und Vite, vom bestehenden Server ausgeliefert. Sie kann alles, was die App kann, außer Scan-Sitzungen, Inventur und Diagnose. Decklisten ändert weiter nur Claude. Anmeldung mit `LOGIN_PASSWORD` und Sitzungs-Cookie, kein Offline-Betrieb.
+- **Filterregeln doppelt:** Filter, Suche und Sortierung gibt es in Kotlin und TypeScript. Änderungen immer an beiden, mit denselben Testfällen.
+- **Sammeländerung** nur im Web: viele verschiedene Änderungen vormerken, prüfen und zusammen buchen, alles oder nichts. Einträge lassen sich auch über eine eingefügte Liste markieren.
+- **Buchungsprotokoll:** Jede Änderung an Sammlung und Lagerorten wird mit Urheber (App, Web, Claude, Import) und Anzahl vorher → nachher protokolliert, unbegrenzt. Kommt als Erstes. Kein „Rückgängig“.
 
-**Nicht geplant:** Preisverlauf, Combos, Bracket-Prüfung, Starthand-Simulation, Web-Oberfläche, Handel, mehrere Nutzer, Zustand von Karten.
+**Stand und offene Punkte:** `docs/plan-v4.md`, davor `docs/plan-v3.md`. Server 0.12.0.
+
+**Nicht geplant:** Preisverlauf, Combos, Bracket-Prüfung, Starthand-Simulation, Handel, mehrere Nutzer, Zustand von Karten.
 
 ## Reihenfolge
 

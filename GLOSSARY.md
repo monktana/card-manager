@@ -2,6 +2,14 @@
 
 Begriffe für Code, Doku und Oberfläche. Namen-Datei und Gruppe kommen aus `../scripts/GLOSSARY.md` und bedeuten hier dasselbe.
 
+**App**:
+Die Android-App auf dem Handy. Nur sie kann scannen.
+_Vermeiden_: App (für die Weboberfläche)
+
+**Weboberfläche**:
+Die Oberfläche im Browser, vor allem für den Desktop. Sie kann alles, was die App kann, außer Scan-Sitzungen. Dazu kommt die Sammeländerung.
+_Vermeiden_: Web-App, Webseite
+
 **Sammlung**:
 Alle Karten, die der Nutzer physisch besitzt.
 _Vermeiden_: Bestand, Kollektion
@@ -35,7 +43,7 @@ Eindeutiger Name einer Deckliste in Kleinbuchstaben mit Bindestrichen (`vivi-orn
 _Vermeiden_: Ordnername, Slug, ID
 
 **Anzeigename**:
-Der Name, unter dem eine Deckliste in der App erscheint. Solange der Nutzer keinen eigenen setzt, ist es der englische Name des Commanders (bei zwei Commandern „A + B“), ohne Commander der technische Name.
+Der Name, unter dem eine Deckliste in App und Weboberfläche erscheint. Solange der Nutzer keinen eigenen setzt, ist es der englische Name des Commanders (bei zwei Commandern „A + B“), ohne Commander der technische Name.
 _Vermeiden_: Titel, Deckname (mehrdeutig)
 
 **Deckidee**:
@@ -69,6 +77,14 @@ _Vermeiden_: Wantlist (als gespeicherte Liste)
 **Änderungsprotokoll**:
 Die Aufzeichnung aller Änderungen an einer Deckliste mit Zeitpunkt, Urheber und Grund.
 
+**Buchung**:
+Eine abgeschlossene Änderung an der Sammlung oder ihren Lagerorten, z. B. eine Scan-Sitzung, ein Tausch oder eine Sammeländerung. Sie gilt ganz oder gar nicht.
+_Vermeiden_: Transaktion, Vorgang
+
+**Buchungsprotokoll**:
+Die Aufzeichnung aller Buchungen mit Zeitpunkt, Urheber (App, Web, Claude oder Import) und der Anzahl jedes betroffenen Eintrags vorher und nachher. Was sich an einer Deckliste ändert, steht im Änderungsprotokoll.
+_Vermeiden_: Log, Verlauf, Historie
+
 **Bulk**:
 Lagerort-Art für lose Karten, z. B. eine Box oder ein Ordner.
 _Vermeiden_: Lose, Vorrat, Aus Decks
@@ -79,6 +95,10 @@ _Vermeiden_: Typ, Art (Art ist Deck oder Bulk)
 
 **Eintrag**:
 Eine Zeile der Sammlung: Druckversion + Foil + Proxy + Lagerort, dazu die Anzahl der Exemplare.
+
+**Sammeländerung**:
+Mehrere verschiedene Änderungen an Einträgen, die der Nutzer zuerst vormerkt und dann gemeinsam bucht. Entweder gelten alle oder keine.
+_Vermeiden_: Massenbearbeitung, Batch, Korrekturliste
 
 **Proxy**:
 Ein Nachdruck statt einer echten Karte. Markierung am Eintrag, die beim Verschieben erhalten bleibt. „Proxies“ ist zugleich der feste Bulk-Lagerort, in dem gescannte Karten automatisch als Proxy gelten.

@@ -1,0 +1,77 @@
+# Plan v4: Weboberfläche, Sammeländerung, Buchungsprotokoll
+
+Entschieden am 19.12.2026 (Grilling). Begriffe: `GLOSSARY.md` (App, Weboberfläche, Sammeländerung, Buchung, Buchungsprotokoll). Begründung für den Aufbau: `docs/adr/0003-weboberflaeche-im-server-mit-eigener-filterlogik.md`.
+
+## Entscheidungen
+
+### Weboberfläche
+
+- **Zweck:** vor allem für Desktop und Laptop, schmale Fenster bleiben benutzbar. Sie kann alles, was die App kann, außer Scan-Sitzungen (mit Foil-/Proxy-Modus und Warteschlange), Inventur und Diagnose. Die manuelle Suche gehört dazu.
+- **Regeln wie in der App:** Decklisten, Kandidaten, Kategorien, Notizen und geplante Tausche ändert nur Claude.
+- **Betrieb:** im bestehenden Server-Dienst, gleiche Domain, gleicher Container, ein Deployment. Das Dockerfile bekommt einen Node-Schritt, der die Dateien baut.
+- **Technik:** React, TypeScript und Vite. Der Browser lädt wie die App den ganzen Stand und filtert, gruppiert und sortiert selbst.
+- **Anmeldung:** Login-Seite mit `LOGIN_PASSWORD`, danach ein Sitzungs-Cookie für 90 Tage, das sich bei Nutzung verlängert, mit Abmelden. Der `APP_TOKEN` bleibt allein der App. Fehlversuche im Web zählen getrennt von der Anmeldung von Claude.
+- **Suche nach Karten:** manuelle Suche, Commander-Suche und Sprachwechsel beantwortet der Server aus seinen Scryfall-Daten. Von Scryfall direkt kommen nur Bilder und Symbole. Ganz neue Karten erscheinen erst nach dem täglichen Abruf.
+- **Aktualität:** Neu geladen wird, wenn der Tab wieder in den Vordergrund kommt, nach jeder Buchung und per Schaltfläche. Keine Live-Verbindung, kein Offline-Betrieb. Ohne Verbindung kommt eine klare Meldung.
+- **Export:** `sammlung.txt` und `sammlung.csv` als Download, vom Server im Format der App erzeugt. Kein Import.
+- **Aussehen:** Erscheinungsbild der App (`DESIGN.md`), nur dunkel. Navigation links (Sammlung, Decks, Umstecken, Lagerorte, Protokoll), Sammlung als dichte Tabelle mit dauerhaft sichtbaren Filtern, Kartendetail als Seitenleiste. Decks, Karten und Filter haben eigene Adressen.
+- **Urheber:** Buchungen aus dem Web stehen in beiden Protokollen als „Web“.
+
+### Sammeländerung (nur im Web)
+
+- **Ablauf:** Änderungen je Zeile oder für die ganze Auswahl vormerken, Übersicht prüfen, zusammen buchen. Auswahl und Vorgemerktes bleiben beim Filtern, Suchen und Neuladen erhalten. Vorgemerktes liegt lokal im Browser, mit Zähler und „Alles verwerfen“.
+- **Änderungen:** Anzahl setzen oder um n ändern, verschieben (auch nur einen Teil der Exemplare), Foil, Proxy, Sprache, löschen. Gibt es eine Druckversion nicht in der gewählten Sprache, ist die Zeile vor dem Buchen als Problem markiert.
+- **Übersicht vor dem Buchen:** vorher → nachher je Eintrag, Summe der Exemplare, betroffene Decks mit dem, was hinein- und hinausgeht.
+- **Alles oder nichts:** Jede Änderung nennt den Stand, den der Nutzer gesehen hat. Weicht ein Eintrag ab, bucht der Server nichts und nennt die betroffenen Zeilen.
+- **Gebaute Decks** sind erlaubt, die Deckliste folgt wie sonst, die Commander-Zeile bleibt geschützt.
+- **Liste einfügen:** Zeilen wie `Angelic Gift (M20 5 de)` oder `1 Lightning Bolt (M11) 149` markieren die passenden Einträge, auf Wunsch nur in einem Lagerort. Nicht gefundene und mehrdeutige Zeilen werden gezeigt. Die Anzahl aus der Liste lässt sich wahlweise als neue Anzahl vormerken. Karten, die es in der Sammlung nicht gibt, werden nicht angelegt (nach der ersten Nutzung neu entscheiden).
+
+### Buchungsprotokoll
+
+- **Inhalt je Buchung:** Zeitpunkt, Urheber (App, Web, Claude, Import), Art (z. B. Scan, manuell hinzugefügt, Inventur, Verschieben, Tausch, Sammeländerung), bei Claude der Grund. Je betroffenem Eintrag Druckversion, Foil, Proxy, Lagerort und Anzahl vorher → nachher.
+- **Lagerorte:** Anlegen, Umbenennen, Ändern, Zusammenführen und Löschen stehen ebenfalls darin.
+- **Namen** werden gespeichert, wie sie zum Zeitpunkt der Buchung waren.
+- **Aufbewahrung:** unbegrenzt. Es beginnt leer mit dem Deployment, Früheres wird nicht nachgetragen.
+- **Einzelne Scans:** Die App schickt je Scan die Uhrzeit und ob er per Kamera oder „+1“ kam, und meldet manuelles Hinzufügen als solches.
+- **Anzeige:** im Web als Seite mit Filtern (Karte, Lagerort, Urheber, Zeitraum) und als Verlauf im Kartendetail, für Claude als lesendes MCP-Werkzeug. Nicht in der App. Kein „Rückgängig“.
+
+## Phase 14: Buchungsprotokoll auf dem Server
+
+Zuerst und einzeln live, weil jede Buchung davor verloren ist.
+
+- Migration mit Tabellen für Buchungen und ihre Posten.
+- Schreiben in derselben Transaktion wie die Änderung. Die Sammlung ändern nur drei Stellen: `bookings.py`, `changes.py` (Tausch) und `collection_import.py`.
+- Eine wiederholte Anfrage (gleicher `Idempotency-Key`) erzeugt keine zweite Buchung im Protokoll.
+- Scan-Anfragen nehmen optional die einzelnen Scans und die Art „manuell“ an. Die installierte App-Version funktioniert ohne sie weiter. Der Server muss vor der App live sein, weil er unbekannte Felder ablehnt.
+- Lesender API-Endpunkt und MCP-Werkzeug.
+- Tests je Buchungsart: Die Posten ergeben zusammen genau die Änderung der Sammlung.
+
+## Phase 15: Login, Grundgerüst, Ansichten
+
+- Web-Anmeldung mit Cookie (`HttpOnly`, `Secure`, `SameSite`), Schutz gegen fremde Anfragen, getrennte Sperre nach Fehlversuchen. `/api` nimmt Token (Urheber App) oder Sitzung (Urheber Web).
+- Projekt `web/` im Repo. Der Docker-Build braucht Zugriff auf `web/` und `server/`, deshalb ändert sich in Coolify das Base Directory (bisher `/server`).
+- Sammlung, Kartendetail, Decks mit Auswertung, Offen, Notizen und Protokoll, Umsteck-Liste, Lagerorte, Buchungsprotokoll, Export.
+- Filter, Suche und Sortierung mit denselben Testfällen wie `CollectionQueryTest` und `SearchTest` der App. Export mit denen aus `CollectionExportTest`.
+
+## Phase 16: Bearbeiten im Umfang der App
+
+- Eintrag bearbeiten, verschieben, löschen, Mehrfachauswahl, manuelle Suche mit Hinzufügen, Umstecken abhaken, Lagerorte verwalten, neues Deck mit Commander, Anzeigename.
+- Server-Endpunkte für Karten-, Druckversions- und Commander-Suche. Ob eine Karte Commander sein kann, steht nicht in den gespeicherten Daten und muss aus Typ, Text und Legalität abgeleitet werden.
+
+## Phase 17: Sammeländerung
+
+- Endpunkt für eine Sammeländerung mit gesehenem Stand je Eintrag.
+- Vormerken, Übersicht, Liste einfügen.
+- **Erster Test:** `docs/korrekturen-2026-12-19.md` (47 sichere Korrekturen, 26 Verdachtsfälle). Bis dahin zeigt Box 1 zu viele Exemplare. Werden die richtigen Zahlen früher gebraucht, kommt diese Phase vor Phase 16.
+
+## Phase 18: App
+
+- Einzelne Scans mit Uhrzeit und Herkunft mitschicken, manuelles Hinzufügen kennzeichnen.
+
+## Phase 19: Doku
+
+- README des Servers (Build, Deployment, Endpunkte), `DESIGN.md` um die Desktop-Regeln ergänzen, MCP-Instruktionen, dieser Plan mit Ergebnissen.
+
+## Stand
+
+Geplant, noch nichts umgesetzt (19.12.2026).
