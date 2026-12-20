@@ -228,7 +228,7 @@ Flach mit tonaler Schichtung. Tiefe entsteht durch die Flächenstufen (#121419 b
 
 ## Shapes
 
-Sanfte, kleine Radien, die zur Spielkarte passen: 6 dp für Anzahl-Zelle und Vorschaubild, 8 dp für Summenkasten und Chips, 12 dp für Deck-Kacheln, 16 dp für FAB, 24 dp für Sheets. Rahmen sind 1,5 dp (Anzahl-Zelle) oder 2 dp (Summenkasten im Fehlerzustand). Farbidentitäts-Symbole sind kreisrund mit 1 dp halbtransparent schwarzem Rand.
+Sanfte, kleine Radien, die zur Spielkarte passen: 6 dp für Anzahl-Zelle und Vorschaubild, 8 dp für Summenkasten und Chips, 12 dp für Deck-Kacheln, 16 dp für FAB, 24 dp für Sheets. Rahmen sind 1,5 dp (Anzahl-Zelle) oder 2 dp (Summenkasten im Fehlerzustand). Zahlen und X, Y, Z in Manakosten stehen in Roboto Flex auf grauem Kreis (#CAC5C0), alle anderen Symbole kommen von Scryfall. Farbidentitäts-Symbole sind kreisrund mit 1 dp halbtransparent schwarzem Rand.
 
 Icons der Hauptnavigation und eigene Symbole (Umstecken, Deckbox, Scannen, Sammlung, Filter, Minus) sind Strich-Icons: 24-dp-Raster, 2 dp Strich, runde Enden, keine Füllung.
 

@@ -85,8 +85,9 @@ Zuerst und einzeln live, weil jede Buchung davor verloren ist.
   - Die heutige App schickt nicht mit, ob gescannt oder von Hand hinzugefügt wurde. Beides steht bis Phase 18 als „Hinzugefügt“ im Protokoll, eine Inventur ist erkennbar.
   - Abhaken der Umsteck-Liste und Anzeigenamen ändern die Sammlung nicht und stehen nicht darin. Das Abhaken hat seinen Zeitpunkt schon an der Umsteck-Liste, der Anzeigename steht im Änderungsprotokoll.
 - **Server 0.13.1:** Sicherung vor jeder Datenbankumstellung.
-- **Phase 15 Server 0.14.0:** fertig auf dem Branch `v4-weboberflaeche`, noch nicht live. 286 Tests auf dem Server, 26 im Web. Im Browser mit einem Demobestand von 1.800 Einträgen geprüft, in breiten und schmalen Fenstern. Der Container-Build ist noch nicht gelaufen, weil es auf dem Mac kein Docker gibt.
+- **Phase 15 Server 0.14.0:** fertig, live seit 20.12.2026. 286 Tests auf dem Server, 26 im Web. Im Browser mit einem Demobestand von 1.800 Einträgen geprüft, in breiten und schmalen Fenstern.
   - Filter und Ansicht stehen in der Adresse, die geöffnete Karte als `?karte=`.
   - Ein neues `LOGIN_PASSWORD` beendet alle Web-Sitzungen.
+  - **0.14.1 nach dem ersten Test:** Filterleiste ein- und ausblendbar (das Fenster merkt es sich), Auswertung mit drei, zwei und einer Kachel je Zeile, Zahlen in Manakosten in der Schrift der Oberfläche (auch in der App).
   - Der Umsteck-Liste fehlt bis Phase 16 das Abhaken.
 - **Phasen 16 bis 19:** offen. Als Nächstes Phase 16.

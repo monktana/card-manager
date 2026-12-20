@@ -46,8 +46,19 @@ export function PlaceImage({ place }: { place: Location }) {
 
 const SYMBOL_FILES: Record<string, string> = { '½': 'HALF', '∞': 'INFINITY' }
 
+/** Zahlen und X, Y, Z: selbst gezeichnet, damit sie die Schrift der Oberfläche haben (wie `ManaSymbols.kt`). */
+const DRAWN = /^(\d{1,2}|[XYZ])$/
+
 export function Symbol({ name }: { name: string }) {
   const [failed, setFailed] = useState(false)
+  if (DRAWN.test(name)) {
+    return (
+      <svg className="symbol drawn" viewBox="0 0 100 100" role="img" aria-label={`{${name}}`}>
+        <circle cx="50" cy="50" r="50" />
+        <text x="50" y={name.length > 1 ? 72 : 78} fontSize={name.length > 1 ? 62 : 78}>{name}</text>
+      </svg>
+    )
+  }
   if (failed) return <>{`{${name}}`}</>
   const file = SYMBOL_FILES[name] ?? name.toUpperCase().replaceAll('/', '')
   return (

@@ -39,11 +39,11 @@ export function DeckAnalysis({ deck, cards, value }: { deck: Deck; cards: Map<st
       <Curve deck={deck} cards={cards} />
       <Costs deck={deck} />
       <Sources deck={deck} />
-      <Panel title="Kartentypen"><Pie slices={types} /></Panel>
-      {subtypes.length > 0 && <Panel title="Untertypen"><Bars values={subtypes} /></Panel>}
+      <Panel title="Kartentypen" width="half"><Pie slices={types} /></Panel>
+      {subtypes.length > 0 && <Panel title="Untertypen" width="half"><Bars values={subtypes} /></Panel>}
       {a.token.length > 0 && (
-        <Panel title="Token">
-          <ul className="lines">
+        <Panel title="Token" width="full">
+          <ul className="lines tokens">
             {a.token.map((t, i) => (
               <li key={i}><Art url={t.bild} /><span className="grow"><span>{[t.staerke, t.token].filter(Boolean).join(' ')}</span><small>Erzeugt von: {t.karten.join(', ')}</small></span></li>
             ))}
@@ -55,7 +55,8 @@ export function DeckAnalysis({ deck, cards, value }: { deck: Deck; cards: Map<st
   )
 }
 
-const Panel = ({ title, children }: { title: string; children: ReactNode }) => <section className="panel-tile"><h2>{title}</h2>{children}</section>
+/** Drei schmale Kacheln je Zeile, zwei halbe oder eine ganze. Gleich hohe Auswertungen stehen nebeneinander. */
+const Panel = ({ title, width = '', children }: { title: string; width?: 'half' | 'full' | ''; children: ReactNode }) => <section className={`panel-tile ${width}`}><h2>{title}</h2>{children}</section>
 const Stat = ({ label, value }: { label: string; value: ReactNode }) => <div><strong>{value}</strong><span className="muted">{label}</span></div>
 
 const Legend = ({ slices }: { slices: Slice[] }) => (

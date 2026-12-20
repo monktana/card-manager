@@ -57,7 +57,7 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/` (ab v4 auch
 - **Decks:** Übersicht mit Kacheln, Decks und Deckideen getrennt. Detail mit Liste, Auswertung, Offen, Protokoll.
 - **Auswertung:** jede Auswertung auf einer eigenen Kachel: Kennzahlen mit Deckwert, Manakurve nach Farbe oder Kartentyp mit Ø-Manawert, Manakosten (Farbsymbole, wahlweise mit generischem Mana), Manaquellen (Farben der Farbidentität, wahlweise alle), Kartentypen, Untertypen, Token mit „Erzeugt von“. Kategorien zeigt die App vorerst nicht (14.12.2026). Die Reiter im Deck-Detail lassen sich wischen.
 - **Kartendetail:** Bild, Text EN/DE, Preis, eigene Exemplare mit Lagerort, Decklisten.
-- **Anpassungen (14.12.2026):** Reiter Sammlung, Decks, Scannen, Umstecken. Kartenvorschauen zeigen nur das Artwork (Scryfall `art_crop`). Deck-Kacheln mit Commander-Artwork, Name oben, Farbidentität unten rechts. Kartendetail mit Sprachwahl English/Deutsch für Name und Text (bleibt gespeichert). Die Schnellsuche ignoriert Akzente und sucht ohne genaue Treffer ähnliche Namen. Manakosten, Farbidentität und Symbole im Kartentext als offizielle Scryfall-Symbole (SVG, vorab in den Bild-Cache geladen). Schriftgrößen: Titel `titleLarge`, Überschrift `titleMedium`, Text `bodyLarge`, Nebeninfo `bodyMedium`, Klein `bodySmall`; keine festen `sp`-Werte.
+- **Anpassungen (14.12.2026):** Reiter Sammlung, Decks, Scannen, Umstecken. Kartenvorschauen zeigen nur das Artwork (Scryfall `art_crop`). Deck-Kacheln mit Commander-Artwork, Name oben, Farbidentität unten rechts. Kartendetail mit Sprachwahl English/Deutsch für Name und Text (bleibt gespeichert). Die Schnellsuche ignoriert Akzente und sucht ohne genaue Treffer ähnliche Namen. Manakosten, Farbidentität und Symbole im Kartentext als offizielle Scryfall-Symbole (SVG, vorab in den Bild-Cache geladen), nur Zahlen und X, Y, Z zeichnen App und Web selbst in Roboto Flex (20.12.2026). Schriftgrößen: Titel `titleLarge`, Überschrift `titleMedium`, Text `bodyLarge`, Nebeninfo `bodyMedium`, Klein `bodySmall`; keine festen `sp`-Werte.
 
 **v3 (beschlossen 15.12.2026, siehe `docs/plan-v3.md`):**
 - **Jedes Exemplar hat einen Lagerort** (`docs/adr/0002-jedes-exemplar-hat-einen-lagerort.md`). „Ohne Lagerort“ gibt es nur noch als Altbestand, der einsortiert wird. Inventur fragt nach einem Bulk für die übrigen Karten, Löschen eines vollen Lagerorts braucht ein Ziel, Scan-Start einen Lagerort.
@@ -73,7 +73,7 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/` (ab v4 auch
 - **Sammeländerung** nur im Web: viele verschiedene Änderungen vormerken, prüfen und zusammen buchen, alles oder nichts. Einträge lassen sich auch über eine eingefügte Liste markieren.
 - **Buchungsprotokoll:** Jede Änderung an Sammlung und Lagerorten wird mit Urheber (App, Web, Claude, Import) und Anzahl vorher → nachher protokolliert, unbegrenzt. Kein „Rückgängig“. Serverseitig fertig (0.13.0): Code, der Einträge oder Lagerorte ändert, muss in `journal.booking` laufen.
 
-**Stand und offene Punkte:** `docs/plan-v4.md`, davor `docs/plan-v3.md`. Server 0.13.1.
+**Stand und offene Punkte:** `docs/plan-v4.md`, davor `docs/plan-v3.md`. Server 0.14.1, die Weboberfläche ist vorerst nur zum Ansehen (Phase 15).
 
 **Nicht geplant:** Preisverlauf, Combos, Bracket-Prüfung, Starthand-Simulation, Handel, mehrere Nutzer, Zustand von Karten.
 

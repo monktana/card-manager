@@ -14,6 +14,10 @@ import { FilterPanel } from './FilterPanel'
 
 type Row = { group: Group; open: boolean } | { item: Item; indent: boolean }
 
+const FILTERS_STORED = 'filterleiste'
+/** Breite Fenster merken sich die Filterleiste. In schmalen verdeckt sie die Liste und ist anfangs zu. */
+const filtersAtStart = () => window.matchMedia('(min-width: 861px)').matches && localStorage.getItem(FILTERS_STORED) !== 'aus'
+
 export function CollectionPage() {
   useTitle('Sammlung')
   const { items, locations } = useData()
@@ -21,7 +25,7 @@ export function CollectionPage() {
   const view = useMemo(() => readView(params), [params])
   const { filter, sort, descending, grouped } = view
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
-  const [showFilters, setShowFilters] = useState(false)
+  const [showFilters, setShowFilters] = useState(filtersAtStart)
 
   // Die Eingabe bleibt flüssig, die Liste darf einen Moment später folgen.
   const wanted = useDeferredValue(filter)
@@ -48,13 +52,16 @@ export function CollectionPage() {
       <section className="list">
         <header className="toolbar">
           <h1 className="sr-only">Sammlung</h1>
+          <button type="button" className="chip filter-toggle" aria-pressed={showFilters} onClick={() => {
+              setShowFilters(!showFilters)
+              localStorage.setItem(FILTERS_STORED, showFilters ? 'aus' : 'an')
+            }}>
+            <FilterIcon />Filter{active > 0 && ` · ${active}`}
+          </button>
           <TextInput
             type="search" aria-label="Schnellsuche" placeholder="Name (EN/DE), Set oder Lagerort" value={filter.text}
             onChange={(text) => change({ filter: { ...readView(params).filter, text } })}
           />
-          <button type="button" className="chip filter-toggle" aria-pressed={showFilters} onClick={() => setShowFilters(!showFilters)}>
-            <FilterIcon />Filter{active > 0 && ` · ${active}`}
-          </button>
           <Chip on={!grouped} onClick={() => change({ grouped: !grouped })}>Einzelne Einträge</Chip>
           <span className="exports">
             <a className="button text" href="/api/export/sammlung.txt" download><DownloadIcon />sammlung.txt</a>
