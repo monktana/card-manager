@@ -16,6 +16,8 @@ $env:PUBLIC_URL = "http://localhost:8000"; $env:LOGIN_PASSWORD = "mindestens-16-
 uv run uvicorn card_manager.app:from_env --factory
 ```
 
+Den Container wie in Coolify bauen, aus dem Hauptordner des Repos: `docker build -t card-manager .` Das Dockerfile baut zuerst mit Node die Weboberfläche und legt sie in den Server.
+
 Ohne `WEB_DIR` läuft der Server ohne Weboberfläche. Wie man beides zusammen startet, steht in `../web/README.md`.
 
 ## Einstellungen
@@ -50,9 +52,13 @@ Die Weboberfläche liegt unter derselben Adresse wie der Server. `POST /api/anme
 
 Alle Pfade unter `/api` gehen mit Token (Urheber „App“) oder Sitzung (Urheber „Web“). Schreibende Anfragen mit Sitzung müssen den `Origin` der eigenen Seite tragen. `GET /api/export/sammlung.txt` und `GET /api/export/sammlung.csv` liefern den Export im Format der App.
 
-## API für die App
+## API
 
-Alle Pfade unter `/api`, mit `Authorization: Bearer <APP_TOKEN>`. `GET /api/stand` liefert Lagerorte, Einträge und die offene Umsteck-Liste. Änderungen sind `POST` mit JSON und dem Kopf `Idempotency-Key`. Sie antworten mit `ergebnis` und dem neuen `stand`, und dieselbe ID wird nur einmal gebucht: `scan`, `eintrag/aendern`, `verschieben`, `loeschen`, `sammelaenderung`, `lagerort/anlegen`, `lagerort/aendern`, `lagerort/loeschen`, `umstecken/abhaken`, `deck/anzeigename`. Was die App in ein gebautes Deck bucht oder herausnimmt, ändert dessen Deckliste mit, nur den Commander nicht. Jede Buchung braucht einen Lagerort, eine Inventur zusätzlich `rest_nach` (Bulk), ein neues Deck einen oder zwei Commander. Die Modelle stehen in `src/card_manager/api.py`.
+App und Weboberfläche nutzen dieselben Pfade. Die App meldet sich mit `Authorization: Bearer <APP_TOKEN>` an, das Web mit seiner Sitzung.
+
+Beide laden den ganzen Bestand und filtern selbst: `GET /api/stand` liefert Lagerorte, Einträge und die offene Umsteck-Liste, `GET /api/decks` alle Decklisten mit Auswertung und fehlenden Karten, `GET /api/karten` die Kartendaten zur Sammlung.
+
+Änderungen sind `POST` mit JSON und dem Kopf `Idempotency-Key`. Sie antworten mit `ergebnis` und dem neuen `stand`, und dieselbe ID wird nur einmal gebucht: `scan`, `eintrag/aendern`, `verschieben`, `loeschen`, `sammelaenderung`, `lagerort/anlegen`, `lagerort/aendern`, `lagerort/loeschen`, `umstecken/abhaken`, `deck/anzeigename`. Was App oder Web in ein gebautes Deck buchen oder herausnehmen, ändert dessen Deckliste mit, nur den Commander nicht. Jede Buchung braucht einen Lagerort, eine Inventur zusätzlich `rest_nach` (Bulk), ein neues Deck einen oder zwei Commander. Der Server lehnt unbekannte Felder ab. Bekommt eine Anfrage ein neues Feld, muss er deshalb vor der App live sein. Die Modelle stehen in `src/card_manager/api.py`.
 
 `GET /api/suche/karten?name=` und `GET /api/suche/commander?name=` suchen Karten nach englischem oder deutschem Namen in den eigenen Scryfall-Daten, höchstens 60 Treffer (`mehr` zeigt, ob es weitere gibt). `GET /api/suche/drucke?oracle_id=` liefert die deutschen und englischen Druckversionen einer Karte, die unverändert als `druck` in eine Buchung passen. Wer Commander sein kann, leitet `card_search.py` aus Typ, Text und Legalität ab.
 

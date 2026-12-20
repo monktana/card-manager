@@ -82,7 +82,7 @@ Zuerst und einzeln live, weil jede Buchung davor verloren ist.
 ## Stand
 
 - **Phase 14 Server 0.13.0:** fertig, 264 Tests grün, live seit 19.12.2026. Das Protokoll beginnt an diesem Tag. Statt an jeder Schreibstelle zu protokollieren, vergleicht `journal.py` die Sammlung vor und nach der Buchung. Ein Test spielt alle Posten nach und erhält genau den Bestand.
-  - Die heutige App schickt nicht mit, ob gescannt oder von Hand hinzugefügt wurde. Beides steht bis Phase 18 als „Hinzugefügt“ im Protokoll, eine Inventur ist erkennbar.
+  - Die App vor Phase 18 schickte nicht mit, ob gescannt oder von Hand hinzugefügt wurde. Beides steht bis dahin als „Hinzugefügt“ im Protokoll, eine Inventur ist erkennbar.
   - Abhaken der Umsteck-Liste und Anzeigenamen ändern die Sammlung nicht und stehen nicht darin. Das Abhaken hat seinen Zeitpunkt schon an der Umsteck-Liste, der Anzeigename steht im Änderungsprotokoll.
 - **Server 0.13.1:** Sicherung vor jeder Datenbankumstellung.
 - **Phase 15 Server 0.14.0:** fertig, live seit 20.12.2026. 286 Tests auf dem Server, 26 im Web. Im Browser mit einem Demobestand von 1.800 Einträgen geprüft, in breiten und schmalen Fenstern.
@@ -91,7 +91,7 @@ Zuerst und einzeln live, weil jede Buchung davor verloren ist.
   - **0.14.1 nach dem ersten Test:** Filterleiste ein- und ausblendbar (das Fenster merkt es sich), Auswertung mit drei, zwei und einer Kachel je Zeile, Zahlen in Manakosten in der Schrift der Oberfläche (auch in der App).
 - **Phase 16 Server 0.15.0:** fertig, live seit 20.12.2026. 310 Tests auf dem Server, 31 im Web, dazu alle Abläufe im Browser mit dem Demobestand.
   - Die Commander-Regel wurde am 20.12.2026 mit Scryfalls `is:commander legal:commander` verglichen: 3.763 Karten, keine Abweichung. Hintergründe gehören dazu.
-  - Auswahl über Kästchen in der Tabelle, sie bleibt beim Filtern und Neuladen erhalten, aber nicht beim Wechsel der Seite.
+  - Auswahl über Kästchen in der Tabelle, sie bleibt beim Filtern und Neuladen erhalten, seit Phase 17 auch beim Wechsel der Seite.
   - Ein neuer Bulk aus der Lagerort-Auswahl wird erst beim Speichern angelegt, ein neues Deck sofort (wie in der App). Gibt es schon eine Deckidee mit dem Namen, wird sie gebaut und behält ihren Commander.
   - Bei *Proxies* lässt sich im Web der Behälter ändern.
   - Bleibt die Antwort auf eine Buchung aus, darf man den Knopf noch einmal drücken. Gebucht wird nur einmal.
@@ -103,10 +103,15 @@ Zuerst und einzeln live, weil jede Buchung davor verloren ist.
   - Höchstens 2.000 Einträge auf einmal.
   - Wer nur die Anzahl eines Eintrags ändert, behält jetzt dessen ID. Vorher bekam er eine neue, und das Vorgemerkte fand ihn nicht wieder.
   - Alle 73 Zeilen aus `docs/korrekturen-2026-12-19.md` werden richtig gelesen. Die 47 sicheren Korrekturen sind am 20.12.2026 gebucht, die 26 Verdachtsfälle sind offen.
-- **Phase 18 App und Server 0.16.1:** fertig, noch nicht live und noch nicht auf dem Pixel. 84 Tests in der App, 319 auf dem Server, 46 im Web. Eine von der App erzeugte Buchung kommt im Servercode richtig im Protokoll an.
+- **Phase 18 App und Server 0.16.1:** fertig, live und auf dem Pixel seit 20.12.2026. 84 Tests in der App, 319 auf dem Server, 46 im Web. Eine von der App erzeugte Buchung kommt im Servercode richtig im Protokoll an.
   - Die Sitzung merkt sich jeden Schritt mit Uhrzeit und Quelle (Kamera, +, −). Verwerfen zählt als − je Exemplar.
   - Wird Foil oder Proxy nachträglich umgeschaltet, ändern sich die Schritte mit. Das Protokoll passt so immer zu dem, was gebucht wird.
   - Eine Sitzung aus der vorigen App-Version lässt sich weiterführen, ihre bisherigen Scans fehlen nur einzeln im Protokoll.
   - Freie Exemplare fehlender Karten nennen den Lagerort, jeden einmal.
   - Nebenbei behoben, in App und Web: „steckt in …“ zeigte `Deck: <technischer Name>` statt des Anzeigenamens.
-- **Phase 19:** offen.
+- **Phase 19 Server 0.16.2:** fertig, live seit 20.12.2026. README des Servers, `DESIGN.md` mit dem Abschnitt *Weboberfläche*, `PRODUCT.md`, `CLAUDE.md` und die MCP-Instruktionen. Claude kennt jetzt die Weboberfläche und gibt für viele Korrekturen eine Liste zum Einfügen aus.
+
+## Danach offen
+
+- 26 Verdachtsfälle aus `docs/korrekturen-2026-12-19.md`, der Nutzer prüft sie an den echten Karten.
+- Soll „Liste einfügen“ auch Karten anlegen, die es in der Sammlung noch nicht gibt? Nach der ersten Nutzung entscheiden.

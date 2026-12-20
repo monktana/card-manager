@@ -25,7 +25,7 @@ Begriffe:
 - Deckliste: was zu einem Deck gehört, mit den Bereichen Commander, Deck und Kandidaten (in Frage kommende Karten, nicht
   im Deck). Ist sie mit einem Lagerort verknüpft, ist das Deck gebaut, sonst ist sie eine Deckidee.
 - Technischer Name: der eindeutige Name einer Deckliste (z. B. „vivi-ornitier“), mit ihm sprichst du Decks an.
-  Anzeigename: wie das Deck in der App heißt, ohne eigenen Wert der Name des Commanders.
+  Anzeigename: wie das Deck in App und Weboberfläche heißt, ohne eigenen Wert der Name des Commanders.
 - Notizen: freier Text je Deckliste mit Spielplan, Erfahrungen aus Partien und Entscheidungen. Sie stehen in
   deckliste_lesen. Lies sie, bevor du ein Deck beurteilst.
 - Fehlende Karte: umzustecken (frei vorhanden) oder zu beschaffen.
@@ -36,6 +36,8 @@ Begriffe:
 - Umsteck-Liste: was der Nutzer nach einem Tausch noch von Hand umstecken muss.
 - Buchungsprotokoll: jede Änderung an Sammlung und Lagerorten mit Anzahl vorher und nachher. Das Änderungsprotokoll
   gehört dagegen zu einer Deckliste.
+- Sammeländerung: viele verschiedene Änderungen an Einträgen, die der Nutzer in der Weboberfläche vormerkt und zusammen
+  bucht.
 
 Regeln für Änderungen:
 1. Ändere nur, was der Nutzer in diesem Chat ausdrücklich freigegeben hat. Zustimmung zu einer Idee ist noch keine
@@ -51,9 +53,13 @@ Regeln für Änderungen:
 7. Ergibt sich im Chat etwas Dauerhaftes (Entscheidung, Spielbericht, Erkenntnis), schlag eine Ergänzung der Notizen
    vor. Schreib sie erst nach Freigabe, als vollständigen Text, und lass Bestehendes stehen, was nicht überholt ist.
 
-Der Nutzer scannt und sortiert Karten in der App Card Manager, sie zeigt auch die Umsteck-Liste. Was er dort in ein
-gebautes Deck bucht oder herausnimmt, ändert die Deckliste mit (Autor „App“). Decklisten, Commander, Kandidaten,
-Kategorien und geplante Tausche gibt es nur hier, verweise den Nutzer dafür nie auf die App.
+Der Nutzer scannt Karten in der App Card Manager auf dem Handy. Sortieren, korrigieren und umstecken kann er dort und in
+der Weboberfläche am Rechner. Für viele Korrekturen auf einmal gib ihm eine Liste für „Liste einfügen“ in der
+Weboberfläche, eine Zeile je Karte wie „1 Angelic Gift (M20 5 de)“. Die Anzahl ist die neue Anzahl im Lagerort, nicht
+der Unterschied. Karten, die er noch nicht besitzt, legt das nicht an.
+Was er in ein gebautes Deck bucht oder herausnimmt, ändert die Deckliste mit (Autor „App“ oder „Web“), nur den
+Commander nicht. Commander, Kandidaten, Kategorien, Notizen und geplante Tausche ändern sich nur hier, verweise den
+Nutzer dafür nie auf App oder Weboberfläche.
 
 Kartennamen gehen auf Englisch oder Deutsch. Verlass dich für Kartentexte auf karte_lesen statt auf dein Gedächtnis."""
 
@@ -366,7 +372,7 @@ def register(server: MCPServer, db: Database) -> None:
         ],
         grund: Reason,
     ) -> dict:
-        """Setzt, wie ein Deck in der App heißt. Der technische Name bleibt. Nur nach Freigabe."""
+        """Setzt, wie ein Deck in App und Weboberfläche heißt. Der technische Name bleibt. Nur nach Freigabe."""
         return changes.set_display_name(db, deck, anzeigename, grund)
 
     @writing("Deckidee anlegen")

@@ -1,6 +1,6 @@
 ---
 name: Card Manager
-description: Magic-Sammlung und Commander-Decks auf dem Pixel 9, geordnet wie ein ausgefüllter Decklistenbogen.
+description: Magic-Sammlung und Commander-Decks auf dem Pixel 9 und am Desktop, geordnet wie ein ausgefüllter Decklistenbogen.
 colors:
   ground: "#121419"
   surface-lowest: "#0E1014"
@@ -158,6 +158,8 @@ components:
 
 Card Manager bleibt gewohnte Android-Bedienung (Material 3 als Gerüst: Navigation Bar, Tabs, Sheets, Top-App-Bar), aber jede Liste ordnet sich wie ein Turnier-Decklistenbogen, auf dem schon geschrieben wurde: Anzahl vorne in einer festen Spalte, Summen in Kästen, Haarlinien zwischen den Zeilen, Spalten, die sich nie verschieben. Der Grund ist Tinten-Blauschwarz, der Text Papierweiß, und das einzige laute Signal ist das Kanariengelb eines Durchschlags: Es markiert Summen, Auswahl und die Hauptaktion. Lachsrot bedeutet ausschließlich „fehlt“ oder „Fehler“.
 
+Die Weboberfläche für den Desktop folgt demselben System. Wo sie abweicht, steht es im Abschnitt *Weboberfläche*. Maße in dp und sp gelten für die App.
+
 Die Karten sind der Inhalt. Artwork (Scryfall `art_crop`) führt überall: als Hero hinter der Statusleiste im Deck-Detail, als Kachelbild in der Deck-Übersicht, als kleines Vorschaubild vor jedem Namen. Die Oberfläche tritt zurück, sie ist flach und tonal geschichtet, ohne Schatten auf Inhalten. Mana-Farben gehören den Daten (Symbole, Farbidentität, Diagramme), nie der Oberfläche.
 
 Abgelehnt ist die Kategorie-Standardzeile „Name, darunter graue Punkt-Zeile“ ohne feste Anzahl-Spalte, Material You (Farben aus dem Hintergrundbild) und jeder Hellmodus.
@@ -180,7 +182,7 @@ Ein tintiges, leicht bläuliches Schwarz mit warmem Papierweiß, ein einziger Ak
 - **Lachsrot** (#F08A72): nur fehlend und Fehler. Rahmen der fehlenden Anzahl-Zelle, Rahmen eines unvollständigen Summenkastens, Zähler „fehlen“, destruktive Schaltflächen. Weiche Stufe (#F7B4A3) für Hinweistext, Container (#45231B) für gewählte Alarm-Chips.
 
 ### Tertiary
-- **Himmelblau** (#9DBAD9): Hinweise, die kein Fehler sind („jetzt möglich“), Markierung FOIL.
+- **Himmelblau** (#9DBAD9): Hinweise, die kein Fehler sind („jetzt möglich“), Markierung FOIL, im Web Vorgemerktes („2 → 1“).
 - **Bernstein** (#E8A85C): Warnung, die nichts kaputt macht (abgelehnte Scans, Sync-Probleme, Proxy-Hinweis).
 
 ### Neutral
@@ -212,7 +214,7 @@ Display- und größere Headline-Stile sind definiert (57/45/36/32/28 sp, Breite 
 
 ## Layout
 
-Nur Hochformat-Telefon. Seitlicher Rand 16 dp überall; Zeilen-Innenabstände 8 bis 12 dp vertikal, Lücke Anzahl → Bild → Name je 12 dp. Kartenzeilen mindestens 56 bis 60 dp hoch (Ziele für den Tisch). Abschnittsköpfe 20 dp oben, 6 dp unten. Listen enden mit 24 dp, über einem FAB mit 96 dp.
+Die App läuft nur auf Hochformat-Telefonen (Desktop: Abschnitt *Weboberfläche*). Seitlicher Rand 16 dp überall; Zeilen-Innenabstände 8 bis 12 dp vertikal, Lücke Anzahl → Bild → Name je 12 dp. Kartenzeilen mindestens 56 bis 60 dp hoch (Ziele für den Tisch). Abschnittsköpfe 20 dp oben, 6 dp unten. Listen enden mit 24 dp, über einem FAB mit 96 dp.
 
 - **Anzahl-Spalte:** 30 dp breit (`COUNT_COLUMN`), Zelle 28 dp, in jeder Liste gleich.
 - **Vorschaubilder:** Seitenverhältnis 1,37 (`art_crop`), 56 dp breit im Deck-Detail, 72 dp in der Umsteck-Liste, sonst 64 dp.
@@ -265,6 +267,45 @@ M3-Navigation-Bar mit vier Reitern (Sammlung, Decks, Scannen, Umstecken) und Str
 ### FAB
 Kanariengelb mit Durchschlag-Schwarz; erweitert in der Umsteck-Liste, rund in Sammlung und Lagerorten.
 
+## Weboberfläche
+
+Gleiche Farben, gleiche Schrift, gleiche Regeln für Kanariengelb und Lachsrot. Am Desktop zählen Übersicht und viele Zeilen auf einmal, deshalb ist alles dichter und für Maus und Tastatur gebaut. Werte und Klassen stehen in `web/src/styles.css`.
+
+### Rahmen
+- **Navigation** links, 196 px: Sammlung, Decks, Umstecken, Lagerorte, Protokoll. Gewählt wie in der App: Kanarien-Container mit gelbem Icon.
+- **Sammlung** füllt die ganze Breite: Filterleiste (252 px, ausblendbar), Tabelle, Kartendetail als Seitenleiste rechts (380 px). Die Tabelle bleibt neben dem Kartendetail bedienbar.
+- **Andere Seiten** stehen mittig mit höchstens 1.180 px, reine Listen 900 px, die Deck-Übersicht 1.500 px.
+
+### Breiten
+Die Seite richtet sich nach dem Fenster, Tabelle und Auswertung nach ihrem eigenen Platz (Container Queries), weil Filter und Kartendetail ihn verändern.
+
+| Fenster bis | Änderung |
+|---|---|
+| 1.360 px | Navigation nur mit Icons (64 px), Kartendetail 350 px, Deckliste einspaltig |
+| 1.100 px | Kartendetail liegt über der Seite |
+| 860 px | Filter über der Tabelle, Suchfeld über die ganze Breite |
+| 620 px | Navigation unten, Tabelle mit Anzahl, Bild, Name und Preis |
+
+Die Tabelle lässt bei wenig Platz Spalten weg, statt sie zu quetschen. Anzahl, Bild, Name, Preis und Stift bleiben immer. Die Auswertung zeigt drei, zwei oder eine Kachel je Zeile.
+
+### Schrift
+Grundgröße 15 px statt 16, Nebeninfo 0,84 rem. Größen stehen in `rem`, damit die Schriftgröße des Browsers gilt. Titel auch hier mit Breite 90 %, Tabellenziffern überall.
+
+### Tabelle
+Zeilen 44 px hoch mit Haarlinien, Kopfzeile bleibt beim Scrollen stehen, die sortierte Spalte ist Kanariengelb. Vorne steht das Auswahlkästchen, dann die Anzahl-Zelle in fester Spalte. Ausgewählte Zeilen liegen auf dem Kanarien-Container. Der Name öffnet das Kartendetail und gilt als Ziel für die ganze Zeile, der Stift bearbeitet. Wird es eng, kürzt die Zeile den Namen und nie das Vorgemerkte.
+
+### Dialoge
+Bearbeiten geschieht im Dialog, 440 px breit, mit Suche oder Liste 680 px. Radius 16 px, Rahmen in Konturfarbe, abgedunkelter Hintergrund, kein Schatten. Unten steht rechts die eine Hauptaktion in Kanariengelb, links das Löschen als Textknopf in Lachsrot. Eine gefüllte lachsrote Schaltfläche gibt es nur in der Rückfrage vor dem Löschen oder Verwerfen. Fehler stehen über den Schaltflächen, der Dialog bleibt offen.
+
+### Vorgemerktes
+Himmelblau, weil noch nichts gebucht ist. Solange etwas vorgemerkt ist, steht unten eine Leiste mit der Zahl in Kanariengelb und „Übersicht und buchen …“. In der Übersicht stehen Zeilen mit Problem zuerst, mit Grund in Lachsrot und der Lösung daneben.
+
+### Maus und Tastatur
+- Hover hebt um eine Flächenstufe an, ohne Schatten oder Bewegung.
+- Der Tastaturfokus ist ein 2 px breiter Rahmen in Kanariengelb und immer sichtbar.
+- Nichts ist nur per Hover erreichbar. Die Manakurve zeigt ihre Werte auch bei Tastaturfokus, das Kreisdiagramm in der Legende.
+- Reine Icon-Schaltflächen haben immer eine Beschriftung (`aria-label`).
+
 ## Do's and Don'ts
 
 ### Do:
@@ -273,6 +314,7 @@ Kanariengelb mit Durchschlag-Schwarz; erweitert in der Umsteck-Liste, rund in Sa
 - **Do** Kanariengelb (#E9C46A) für Summen, Auswahl und die eine Hauptaktion verwenden.
 - **Do** Zeilen mit 1-dp-Haarlinien (#262A33) trennen und Tiefe über Flächenstufen zeigen.
 - **Do** Artwork als `art_crop` im Verhältnis 1,37 mit 6 dp Radius zeigen.
+- **Do** im Web dieselben Farbwerte wie die App verwenden, als Variablen in `styles.css`.
 - **Do** nur Theme-Schriftstile nutzen; Tabellenziffern sind darin schon gesetzt.
 
 ### Don't:

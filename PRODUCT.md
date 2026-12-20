@@ -6,7 +6,7 @@
 
 android
 
-Ab v4 kommt eine Weboberfläche für den Desktop dazu (geplant, siehe `docs/plan-v4.md`).
+Dazu eine Weboberfläche für den Desktop (seit v4, siehe `docs/plan-v4.md`).
 
 ## Users
 
@@ -15,7 +15,7 @@ Ein einziger Nutzer (Sven), privat, auf einem Pixel 9. Er sammelt Magic-Karten (
 - **Sammlung stöbern:** in Ruhe Karten, Filter und Preise ansehen.
 - **Decks prüfen:** Deck-Detail, Auswertung, fehlende Karten, oft parallel zu Chats mit Claude, das die Decklisten pflegt.
 - **Umstecken:** mit Kartenstapeln vor sich die Umsteck-Liste abarbeiten.
-- **Aufräumen am Desktop (ab v4):** viele verschiedene Karten auf einmal korrigieren, per Sammeländerung in der Weboberfläche.
+- **Aufräumen am Desktop:** viele verschiedene Karten auf einmal korrigieren, per Sammeländerung in der Weboberfläche.
 
 Scannen in der Handy-Halterung gibt es weiterhin, ist aber nicht der Schwerpunkt dieser Überarbeitung.
 
@@ -30,8 +30,8 @@ Kein allgemeiner Sammlungs-Tracker: Die App kennt den physischen Ort jedes Exemp
 ## Operating Context
 
 - App: Pixel 9, nur Hochformat-Telefon, keine Tablets.
-- Weboberfläche (ab v4): Desktop und Laptop mit Maus und Tastatur, nur online, ohne Scannen. Schmale Fenster bleiben benutzbar.
-- Server (FastAPI, SQLite) ist führend; Room ist lokale Kopie. Ansehen geht offline, Bearbeiten nur online.
+- Weboberfläche: Desktop und Laptop mit Maus und Tastatur, nur online, ohne Scannen. Schmale Fenster bleiben benutzbar.
+- Server (Python, SQLite) ist führend; Room ist lokale Kopie. Ansehen geht offline, Bearbeiten nur online.
 - Kartendaten und Bilder von Scryfall (`art_crop` für Vorschauen, offizielle Mana-Symbole als SVG).
 - Umstecken passiert am Tisch mit Karten in der Hand: kurze Blicke, große Ziele.
 
@@ -40,7 +40,8 @@ Kein allgemeiner Sammlungs-Tracker: Die App kennt den physischen Ort jedes Exemp
 - Reiter: Sammlung, Decks, Scannen, Umstecken. Abläufe und Navigation dürfen bei dieser Überarbeitung neu gedacht werden, Funktionen bleiben.
 - Sammlung: nach Karte gruppiert oder als Einträge, Filter (UND), Sortierung, Kartendetail mit Sprachwahl EN/DE.
 - Decks: Kacheln mit Commander-Artwork, Decks und Deckideen getrennt; Detail mit Liste, Auswertung, Offen, Protokoll; Notizen nur lesen.
-- Lagerort-Auswahl im Vollbild mit Kacheln (Bulk zuerst, dann Decks).
+- Weboberfläche: Sammlung, Decks, Umstecken, Lagerorte, Buchungsprotokoll. Dazu Sammeländerung und Liste einfügen, die es nur dort gibt.
+- Lagerort-Auswahl (App) im Vollbild mit Kacheln (Bulk zuerst, dann Decks).
 - Begriffe aus `GLOSSARY.md` sind verbindlich (Exemplar, Druckversion, Lagerort, Deckliste, Anzeigename, Umsteck-Liste …).
 - Stack: App mit Kotlin, Jetpack Compose, Material 3, Coil. Weboberfläche mit React, TypeScript, Vite.
 
@@ -54,7 +55,7 @@ Kein allgemeiner Sammlungs-Tracker: Die App kennt den physischen Ort jedes Exemp
 
 ## Evidence on Hand
 
-Echte Sammlung (ca. 1.400 Exemplare) und Decklisten auf dem Server; Screenshots nur vom Gerät per `adb`.
+Echte Sammlung (ca. 1.800 Exemplare) und Decklisten auf dem Server; Screenshots nur vom Gerät per `adb`.
 
 ## Product Principles
 
