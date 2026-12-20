@@ -7,13 +7,16 @@ import app.cardscanner.data.CollectionRepository.Target
 import app.cardscanner.data.Container
 import app.cardscanner.data.LocationKind
 import app.cardscanner.data.ScanUpload
+import app.cardscanner.data.objects
 import app.cardscanner.data.optStringOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.time.Instant
 import java.util.UUID
+import kotlin.math.abs
 
 /** Gescannte Exemplare einer Druckversion mit Foil und Proxy. */
 data class ScannedCard(val card: ScryfallCard, val foil: Boolean, val proxy: Boolean, val count: Int) {
@@ -22,6 +25,22 @@ data class ScannedCard(val card: ScryfallCard, val foil: Boolean, val proxy: Boo
     companion object {
         fun keyOf(scryfallId: String, foil: Boolean, proxy: Boolean) = "$scryfallId|$foil|$proxy"
     }
+}
+
+/** Wodurch die Anzahl sich geändert hat; [api] ist der Wert für den Server. */
+enum class ScanSource(val api: String) { CAMERA("kamera"), PLUS("plus"), MINUS("minus") }
+
+/** Ein einzelner Schritt der Sitzung, nur fürs Buchungsprotokoll. Gebucht werden die Summen. */
+data class ScanStep(
+    /** Uhrzeit in Millisekunden seit 1970. */
+    val at: Long,
+    val scryfallId: String,
+    val name: String,
+    val foil: Boolean,
+    val proxy: Boolean,
+    val source: ScanSource,
+) {
+    val key get() = ScannedCard.keyOf(scryfallId, foil, proxy)
 }
 
 /**
@@ -43,24 +62,34 @@ data class ScanSession(
     val rest: Target? = null,
     /** Anzeige von [rest]. */
     val restLabel: String? = null,
+    /** Jeder Schritt in zeitlicher Reihenfolge. */
+    val steps: List<ScanStep> = emptyList(),
 ) {
     val total get() = cards.sumOf { it.count }
 
     fun count(key: String) = cards.find { it.key == key }?.count ?: 0
 
     /** Zählt ein Exemplar dazu und holt die Karte nach oben. */
-    fun add(card: ScryfallCard, foil: Boolean, proxy: Boolean): ScanSession {
+    fun add(card: ScryfallCard, foil: Boolean, proxy: Boolean, at: Long = System.currentTimeMillis()): ScanSession {
         val key = ScannedCard.keyOf(card.id, foil, proxy)
         val count = count(key) + 1
-        return copy(cards = listOf(ScannedCard(card, foil, proxy, count)) + cards.filter { it.key != key })
+        val scanned = ScannedCard(card, foil, proxy, count)
+        return copy(cards = listOf(scanned) + cards.filter { it.key != key }, steps = steps + scanned.step(at, ScanSource.CAMERA))
     }
 
     /** Ändert die Anzahl, ohne die Reihenfolge zu ändern. Bei 0 verschwindet die Karte aus der Sitzung. */
-    fun change(key: String, delta: Int): ScanSession = copy(
-        cards = cards.mapNotNull { if (it.key == key) it.copy(count = it.count + delta).takeIf { c -> c.count > 0 } else it },
-    )
+    fun change(key: String, delta: Int, at: Long = System.currentTimeMillis()): ScanSession {
+        val old = cards.find { it.key == key } ?: return this
+        val new = old.copy(count = maxOf(0, old.count + delta))
+        val step = old.step(at, if (delta > 0) ScanSource.PLUS else ScanSource.MINUS)
+        return copy(
+            cards = cards.mapNotNull { if (it.key == key) new.takeIf { c -> c.count > 0 } else it },
+            steps = steps + List(abs(new.count - old.count)) { step },
+        )
+    }
 
-    fun discard(key: String) = copy(cards = cards.filter { it.key != key })
+    /** Nimmt alle Exemplare der Karte wieder heraus. */
+    fun discard(key: String, at: Long = System.currentTimeMillis()) = change(key, -count(key), at)
 
     fun toggleFoil(key: String) = rekey(key) { it.copy(foil = !it.foil) }
 
@@ -72,8 +101,14 @@ data class ScanSession(
         val new = change(old)
         val existing = cards.find { it.key == new.key }
         val merged = new.copy(count = new.count + (existing?.count ?: 0))
-        return copy(cards = cards.filter { it.key != new.key }.map { if (it.key == key) merged else it })
+        return copy(
+            cards = cards.filter { it.key != new.key }.map { if (it.key == key) merged else it },
+            // Auch die Schritte, damit das Protokoll zu dem passt, was gebucht wird.
+            steps = steps.map { if (it.key == key) it.copy(foil = new.foil, proxy = new.proxy) else it },
+        )
     }
+
+    private fun ScannedCard.step(at: Long, source: ScanSource) = ScanStep(at, card.id, card.name, foil, proxy, source)
 
     /** Die Sitzung für die Warteschlange. Die [id] macht wiederholtes Senden unschädlich. */
     fun toUpload(id: String): ScanUpload = ScanUpload(
@@ -82,7 +117,7 @@ data class ScanSession(
         cards = total,
         body = CollectionRepository.scanBody(
             target, replaceDeck, cards.reversed().map { ScanLine(it.card, it.foil, it.proxy, it.count) }, rest,
-        ),
+        ).put("herkunft", "scan").put("scans", JSONArray(steps.takeLast(MAX_STEPS).map { it.toApi() })),
     )
 
     fun toJson(): String = JSONObject().apply {
@@ -94,9 +129,13 @@ data class ScanSession(
         put("proxy", proxy)
         put("replaceDeck", replaceDeck)
         put("cards", JSONArray(cards.map { it.toJson() }))
+        put("steps", JSONArray(steps.map { it.toJson() }))
     }.toString()
 
     companion object {
+        /** Mehr einzelne Scans nimmt der Server je Buchung nicht an. Die gebuchten Summen betrifft das nicht. */
+        private const val MAX_STEPS = 10_000
+
         fun fromJson(text: String): ScanSession {
             val json = JSONObject(text)
             val cards = json.getJSONArray("cards")
@@ -110,6 +149,8 @@ data class ScanSession(
                 proxy = json.optBoolean("proxy", false),
                 replaceDeck = json.getBoolean("replaceDeck"),
                 cards = List(cards.length()) { scannedFromJson(cards.getJSONObject(it)) },
+                // Fehlt bei einer Sitzung, die noch mit einer App vor v4 begonnen wurde.
+                steps = json.optJSONArray("steps")?.objects().orEmpty().map(::stepFromJson),
             )
         }
 
@@ -120,6 +161,17 @@ data class ScanSession(
             LocationKind.valueOf(json.getString("kind")),
             json.getString("name"),
             json.optStringOrNull("container")?.let(Container::valueOf),
+        )
+
+        private fun ScanStep.toApi() = JSONObject().put("wann", Instant.ofEpochMilli(at).toString())
+            .put("scryfall_id", scryfallId).put("name", name).put("foil", foil).put("proxy", proxy).put("quelle", source.api)
+
+        private fun ScanStep.toJson() = JSONObject().put("at", at).put("id", scryfallId).put("name", name)
+            .put("foil", foil).put("proxy", proxy).put("source", source.name)
+
+        private fun stepFromJson(json: JSONObject) = ScanStep(
+            json.getLong("at"), json.getString("id"), json.getString("name"),
+            json.getBoolean("foil"), json.getBoolean("proxy"), ScanSource.valueOf(json.getString("source")),
         )
 
         private fun ScannedCard.toJson() = JSONObject()

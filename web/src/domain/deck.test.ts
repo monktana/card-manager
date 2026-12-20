@@ -1,7 +1,7 @@
 // Dieselben Fälle wie in `DeckAnalysisTest.kt` und `ArtCropTest.kt`, dazu Adresse und Formate.
 import { expect, test } from 'vitest'
 import { NO_FILTER } from './collection'
-import { colorKey, freePlaces, genericMana, lineGroups, lineState, manaCurve, subtypes, topSubtypes } from './deck'
+import { colorKey, freePlaces, genericMana, lineGroups, lineState, manaCurve, otherDecks, subtypes, topSubtypes } from './deck'
 import { DEFAULT_VIEW, readView, writeView, type View } from './filterUrl'
 import { artCrop, signed } from './format'
 import type { Card, Deck, DeckLine } from './types'
@@ -58,6 +58,12 @@ test('freie Exemplare nennen jeden Lagerort einmal', () => {
   const copy = (lagerort: string) => ({ anzahl: 1, lagerort, druck: 'TST 1 en' })
   expect(freePlaces({ name: 'X', fehlt: 1, liegt_in: [copy('Bulk: A'), copy('Bulk: B'), copy('Bulk: A')] })).toBe('Bulk: A, Bulk: B')
   expect(freePlaces({ name: 'X', fehlt: 1 })).toBe('')
+})
+
+test('andere Decks mit Anzeigenamen', () => {
+  const decks = [{ name: 'azula', anzeigename: 'Fire Lord Azula' }] as Deck[]
+  expect(otherDecks({ name: 'X', fehlt: 1, nur_in_anderen_decks: ['Deck: azula', 'Deck: neu'] }, decks)).toBe('Fire Lord Azula, neu')
+  expect(otherDecks({ name: 'X', fehlt: 1 }, decks)).toBe('')
 })
 
 test('Ansicht in die Adresse und zurück', () => {

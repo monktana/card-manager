@@ -55,6 +55,60 @@ class ScanSessionTest {
         assertEquals(inventory, ScanSession.fromJson(inventory.toJson()))
     }
 
+    private fun ScanSession.trail() = steps.map { "${it.at} ${it.key} ${it.source.api}" }
+
+    /** Was nach den Schritten übrig bleibt, muss immer das sein, was gebucht wird. */
+    private fun assertStepsMatchCards(s: ScanSession) = assertEquals(
+        s.cards.associate { it.key to it.count },
+        s.steps.groupBy { it.key }.mapValues { (_, steps) -> steps.count { it.source != ScanSource.MINUS } - steps.count { it.source == ScanSource.MINUS } }
+            .filterValues { it != 0 },
+    )
+
+    @Test
+    fun `jeder Schritt wird mit Uhrzeit und Herkunft festgehalten`() {
+        val s = empty.add(a, false, false, at = 1).change("a|false|false", 1, at = 2).add(b, false, false, at = 3)
+            .change("b|false|false", -1, at = 4).discard("a|false|false", at = 5)
+        assertEquals(
+            listOf(
+                "1 a|false|false kamera", "2 a|false|false plus", "3 b|false|false kamera", "4 b|false|false minus",
+                "5 a|false|false minus", "5 a|false|false minus",
+            ),
+            s.trail(),
+        )
+        assertStepsMatchCards(s)
+        assertEquals(s, s.change("gibt es nicht", 1).discard("auch nicht"))
+    }
+
+    @Test
+    fun `Foil und Proxy umschalten gilt auch fuer die bisherigen Schritte`() {
+        val s = empty.add(a, true, false, at = 1).add(a, false, false, at = 2).add(b, false, false, at = 3)
+            .toggleFoil("a|false|false").toggleProxy("b|false|false")
+        assertEquals(listOf("1 a|true|false kamera", "2 a|true|false kamera", "3 b|false|true kamera"), s.trail())
+        assertStepsMatchCards(s)
+    }
+
+    @Test
+    fun `Upload nennt Herkunft und einzelne Scans`() {
+        val body = empty.add(a, true, false, at = 1_797_854_400_250).change("a|true|false", 1, at = 1_797_854_401_000).toUpload("id-1").body
+        assertEquals("scan", body.getString("herkunft"))
+        val scans = body.getJSONArray("scans")
+        assertEquals(2, scans.length())
+        val first = scans.getJSONObject(0)
+        assertEquals(java.time.Instant.ofEpochMilli(1_797_854_400_250).toString(), first.getString("wann"))
+        assertEquals("a", first.getString("scryfall_id"))
+        assertEquals("Karte a", first.getString("name"))
+        assertEquals(true, first.getBoolean("foil"))
+        assertEquals("plus", scans.getJSONObject(1).getString("quelle"))
+    }
+
+    @Test
+    fun `Sitzung aus der App vor v4 hat keine einzelnen Scans`() {
+        val json = org.json.JSONObject(empty.add(a, false, false).toJson()).apply { remove("steps") }
+        val old = ScanSession.fromJson(json.toString())
+        assertEquals(1, old.total)
+        assertEquals(0, old.toUpload("id-1").body.getJSONArray("scans").length())
+    }
+
     @Test
     fun `Sitzung ohne Lagerort aus alter Version wird nicht uebernommen`() {
         val old = empty.toJson().replace(Regex("\"target\":\\{[^}]*\\}"), "\"target\":null")

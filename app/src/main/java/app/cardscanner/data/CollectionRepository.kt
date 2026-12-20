@@ -97,9 +97,9 @@ class CollectionRepository(
         _status.update { it.copy(pending = outbox.all()) }
     }
 
-    /** Von Hand hinzufügen: eine kleine Scan-Sitzung, die sofort gesendet wird. */
+    /** Von Hand hinzufügen: wie eine kleine Scan-Sitzung, die sofort gesendet wird, im Protokoll als „manuell“. */
     suspend fun addCopies(card: ScryfallCard, foil: Boolean, target: Target, count: Int, proxy: Boolean) {
-        val body = scanBody(target, replace = false, listOf(ScanLine(card, foil, proxy, count)))
+        val body = scanBody(target, replace = false, listOf(ScanLine(card, foil, proxy, count))).put("herkunft", "manuell")
         change("/api/scan", body)
     }
 

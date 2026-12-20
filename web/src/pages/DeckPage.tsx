@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { sum } from '../domain/collection'
-import { commandersOf, freePlaces, identityOf, inDeck, lineGroups, lineState, missingCount, openCount, proxyCount, type CountState } from '../domain/deck'
+import { commandersOf, freePlaces, identityOf, inDeck, lineGroups, lineState, missingCount, openCount, otherDecks, proxyCount, type CountState } from '../domain/deck'
 import { euro, moment } from '../domain/format'
 import type { Deck, DeckLine, MissingCard } from '../domain/types'
 import { RenameDeckDialog } from '../dialogs/RenameDeckDialog'
@@ -148,11 +148,11 @@ function Open({ deck }: { deck: Deck }) {
       <ul className="lines">
         {deck.fehlende_karten.map((m) => {
           const buy = m.zu_beschaffen ?? 0
-          const elsewhere = m.nur_in_anderen_decks?.length ? `, steckt in ${m.nur_in_anderen_decks.map((name) => decks.find((d) => d.name === name)?.anzeigename ?? name).join(', ')}` : ''
+          const elsewhere = otherDecks(m, decks)
           return (
             <OpenRow
               key={m.name} count={m.fehlt} state={buy > 0 ? 'fehlt' : 'teilweise'} title={m.name} card={m.name} {...(buy > 0 && { tone: 'soft' as const })}
-              detail={join((m.umzustecken ?? 0) > 0 && `${m.umzustecken} frei in ${freePlaces(m)}`, buy > 0 && `${buy} zu beschaffen${elsewhere}`)}
+              detail={join((m.umzustecken ?? 0) > 0 && `${m.umzustecken} frei in ${freePlaces(m)}`, buy > 0 && `${buy} zu beschaffen${elsewhere && `, steckt in ${elsewhere}`}`)}
             />
           )
         })}

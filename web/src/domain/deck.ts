@@ -35,6 +35,13 @@ export function lineState(line: DeckLine, missing: MissingCard | undefined): Cou
 /** Wo freie Exemplare einer fehlenden Karte liegen, jeder Lagerort einmal. */
 export const freePlaces = (missing: MissingCard): string => [...new Set(missing.liegt_in?.map((copy) => copy.lagerort))].join(', ')
 
+/** Anzeigenamen der Decks, in denen eine fehlende Karte steckt. Der Server nennt sie „Deck: <technischer Name>“. */
+export const otherDecks = (missing: MissingCard, decks: Deck[]): string =>
+  (missing.nur_in_anderen_decks ?? [])
+    .map((label) => label.replace(/^Deck: /, ''))
+    .map((name) => decks.find((d) => d.name === name)?.anzeigename ?? name)
+    .join(', ')
+
 export const missingCount = (deck: Deck): number => sum(deck.fehlende_karten, (m) => m.fehlt)
 export const proxyCount = (deck: Deck): number => sum(inDeck(deck).filter((l) => l.als_proxy_geplant), (l) => l.anzahl)
 export const openCount = (deck: Deck): number =>

@@ -22,8 +22,11 @@ class DeckTest {
         {"id": 3, "name": "aang", "gebaut": true, "lagerort_id": 7, "karten": 98,
          "hinweise": ["Das Deck hat 98 statt 100 Karten."], "notizen": "## Spielplan\nRampen.",
          "zeilen": [],
-         "fehlende_karten": [{"name": "Sol Ring", "fehlt": 2, "umzustecken": 1, "liegt_in": ["Bulk: Box 1"], "zu_beschaffen": 1,
-                              "nur_in_anderen_decks": ["azula"]}],
+         "fehlende_karten": [{"name": "Sol Ring", "fehlt": 2, "umzustecken": 1,
+                              "liegt_in": [{"anzahl": 1, "lagerort": "Bulk: Box 1", "druck": "C21 263 en", "eur": 1.2},
+                                           {"anzahl": 1, "lagerort": "Bulk: Box 1", "druck": "C20 252 en", "foil": true},
+                                           {"anzahl": 1, "lagerort": "Bulk: Ordner 1", "druck": "LTC 284 en"}], "zu_beschaffen": 1,
+                              "nur_in_anderen_decks": ["Deck: azula", "Deck: neu"]}],
          "ueberzaehlig_im_lagerort": [{"name": "Forest", "anzahl": 1}],
          "geplante_tausche": [{"nummer": 5, "raus": "Opt", "rein": "Ponder", "anzahl": 1, "grund": null,
                                "jetzt_möglich": false, "zu_beschaffen": 1}],
@@ -74,7 +77,8 @@ class DeckTest {
 
         val missing = deck.missing.single()
         assertEquals(1, missing.toMove)
-        assertEquals(listOf("azula"), missing.onlyInOtherDecks)
+        assertEquals(listOf("Bulk: Box 1", "Bulk: Ordner 1"), missing.lying)
+        assertEquals(listOf("Fire Lord Azula", "neu"), missing.otherDeckNames(listOf(deck, deck.copy(name = "azula", displayName = "Fire Lord Azula"))))
         assertEquals(1, deck.toBuy)
         assertEquals(listOf("Forest" to 1), deck.surplus)
         assertFalse(deck.plannedSwaps.single().possibleNow)

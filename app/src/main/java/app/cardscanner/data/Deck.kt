@@ -124,16 +124,24 @@ data class MissingCard(
     val missing: Int,
     /** Frei vorhanden, muss nur umgesteckt werden. */
     val toMove: Int,
+    /** Lagerorte der freien Exemplare, jeder einmal, z. B. „Bulk: Box 1“. */
     val lying: List<String>,
     val toBuy: Int,
+    /** Lagerorte mit technischem Namen, z. B. „Deck: aang“; zum Anzeigen [otherDeckNames]. */
     val onlyInOtherDecks: List<String>,
 ) {
+    /** Anzeigenamen der Decks, in denen die Karte steckt. */
+    fun otherDeckNames(decks: List<Deck>): List<String> = onlyInOtherDecks.map { label ->
+        val name = label.removePrefix("Deck: ")
+        decks.find { it.name == name }?.displayName ?: name
+    }
+
     companion object {
         fun parse(json: JSONObject) = MissingCard(
             name = json.getString("name"),
             missing = json.getInt("fehlt"),
             toMove = json.optInt("umzustecken"),
-            lying = json.optJSONArray("liegt_in")?.strings().orEmpty(),
+            lying = json.optJSONArray("liegt_in")?.objects().orEmpty().map { it.getString("lagerort") }.distinct(),
             toBuy = json.optInt("zu_beschaffen"),
             onlyInOtherDecks = json.optJSONArray("nur_in_anderen_decks")?.strings().orEmpty(),
         )

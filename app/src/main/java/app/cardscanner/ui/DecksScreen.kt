@@ -110,6 +110,7 @@ fun DecksScreen(viewModel: CollectionViewModel, onShowCard: (String) -> Unit) {
         BackHandler { selected = null }
         val cards by viewModel.cardInfo.collectAsState()
         DeckDetail(
+            decks = decks,
             deck, deck.locationId?.let { values[it] }, cards, onBack = { selected = null }, onShowCard = onShowCard,
             onRename = { renaming = deck },
         )
@@ -242,6 +243,8 @@ private val BAR_HEIGHT = 64.dp
 
 @Composable
 private fun DeckDetail(
+    /** Alle Decks, für die Anzeigenamen der anderen. */
+    decks: List<Deck>,
     deck: Deck,
     value: Double?,
     cards: Map<String, CardInfo>,
@@ -381,7 +384,7 @@ private fun DeckDetail(
             when (DeckTab.entries[page]) {
                 DeckTab.LIST -> DeckList(deck, filter, onClearFilter = { filter = LineFilter.ALL }, onShowCard)
                 DeckTab.ANALYSIS -> DeckAnalysisView(deck, cards, value)
-                DeckTab.OPEN -> DeckOpen(deck)
+                DeckTab.OPEN -> DeckOpen(deck, decks)
                 DeckTab.NOTES -> Notes(deck.notes)
                 DeckTab.LOG -> DeckLog(deck)
             }
@@ -527,7 +530,7 @@ private fun OpenRow(count: Int?, state: CountState, title: String, detail: Strin
 }
 
 @Composable
-private fun DeckOpen(deck: Deck) {
+private fun DeckOpen(deck: Deck, decks: List<Deck>) {
     val nothing = deck.missing.isEmpty() && deck.surplus.isEmpty() && deck.plannedSwaps.isEmpty() && deck.moves.isEmpty()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         if (nothing) {
@@ -538,7 +541,7 @@ private fun DeckOpen(deck: Deck) {
             items(deck.missing) { m ->
                 val detail = listOfNotNull(
                     "${m.toMove} frei in ${m.lying.joinToString(", ")}".takeIf { m.toMove > 0 },
-                    ("${m.toBuy} zu beschaffen" + if (m.onlyInOtherDecks.isNotEmpty()) ", steckt in ${m.onlyInOtherDecks.joinToString(", ")}" else "")
+                    ("${m.toBuy} zu beschaffen" + if (m.onlyInOtherDecks.isNotEmpty()) ", steckt in ${m.otherDeckNames(decks).joinToString(", ")}" else "")
                         .takeIf { m.toBuy > 0 },
                 ).joinToString(" · ")
                 OpenRow(m.missing, if (m.toBuy > 0) CountState.MISSING else CountState.PARTIAL, m.name, detail, if (m.toBuy > 0) Ink.SalmonSoft else MaterialTheme.colorScheme.onSurfaceVariant)

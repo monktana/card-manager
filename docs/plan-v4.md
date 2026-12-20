@@ -68,7 +68,7 @@ Zuerst und einzeln live, weil jede Buchung davor verloren ist.
 
 - Endpunkt für eine Sammeländerung mit gesehenem Stand je Eintrag.
 - Vormerken, Übersicht, Liste einfügen.
-- **Erster Test:** `docs/korrekturen-2026-12-19.md` (47 sichere Korrekturen, 26 Verdachtsfälle). Bis dahin zeigt Box 1 zu viele Exemplare. Werden die richtigen Zahlen früher gebraucht, kommt diese Phase vor Phase 16.
+- **Erster Test:** `docs/korrekturen-2026-12-19.md` (47 sichere Korrekturen, 26 Verdachtsfälle).
 
 ## Phase 18: App
 
@@ -95,12 +95,18 @@ Zuerst und einzeln live, weil jede Buchung davor verloren ist.
   - Ein neuer Bulk aus der Lagerort-Auswahl wird erst beim Speichern angelegt, ein neues Deck sofort (wie in der App). Gibt es schon eine Deckidee mit dem Namen, wird sie gebaut und behält ihren Commander.
   - Bei *Proxies* lässt sich im Web der Behälter ändern.
   - Bleibt die Antwort auf eine Buchung aus, darf man den Knopf noch einmal drücken. Gebucht wird nur einmal.
-- **Phase 17 Server 0.16.0:** fertig, noch nicht live. 319 Tests auf dem Server, 45 im Web, dazu alle Abläufe im Browser mit dem Demobestand.
+- **Phase 17 Server 0.16.0:** fertig, live seit 20.12.2026. 319 Tests auf dem Server, 45 im Web, dazu alle Abläufe im Browser mit dem Demobestand.
   - Vorgemerkt wird aus der Auswahl, aus dem Bearbeiten-Dialog oder mit der Anzahl aus einer eingefügten Liste. Es liegt im `localStorage` und übersteht einen Neustart des Browsers, die Auswahl gilt je Tab.
   - Eine Vormerkung speichert nur, was sich ändert, dazu den gesehenen Stand. Hat sich der Eintrag geändert, lässt sie sich auf den neuen Stand anwenden.
   - Foil, Proxy und Sprache gelten für alle Exemplare eines Eintrags, auch wenn nur ein Teil verschoben wird.
   - Ein neuer Bulk als Ziel wird schon beim Vormerken angelegt. Alles andere ändert sich erst beim Buchen.
   - Höchstens 2.000 Einträge auf einmal.
   - Wer nur die Anzahl eines Eintrags ändert, behält jetzt dessen ID. Vorher bekam er eine neue, und das Vorgemerkte fand ihn nicht wieder.
-  - Alle 73 Zeilen aus `docs/korrekturen-2026-12-19.md` werden richtig gelesen. Gebucht sind sie noch nicht.
-- **Phasen 18 und 19:** offen. Als Nächstes Phase 18.
+  - Alle 73 Zeilen aus `docs/korrekturen-2026-12-19.md` werden richtig gelesen. Die 47 sicheren Korrekturen sind am 20.12.2026 gebucht, die 26 Verdachtsfälle sind offen.
+- **Phase 18 App und Server 0.16.1:** fertig, noch nicht live und noch nicht auf dem Pixel. 84 Tests in der App, 319 auf dem Server, 46 im Web. Eine von der App erzeugte Buchung kommt im Servercode richtig im Protokoll an.
+  - Die Sitzung merkt sich jeden Schritt mit Uhrzeit und Quelle (Kamera, +, −). Verwerfen zählt als − je Exemplar.
+  - Wird Foil oder Proxy nachträglich umgeschaltet, ändern sich die Schritte mit. Das Protokoll passt so immer zu dem, was gebucht wird.
+  - Eine Sitzung aus der vorigen App-Version lässt sich weiterführen, ihre bisherigen Scans fehlen nur einzeln im Protokoll.
+  - Freie Exemplare fehlender Karten nennen den Lagerort, jeden einmal.
+  - Nebenbei behoben, in App und Web: „steckt in …“ zeigte `Deck: <technischer Name>` statt des Anzeigenamens.
+- **Phase 19:** offen.
