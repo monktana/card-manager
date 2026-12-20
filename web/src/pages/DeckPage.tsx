@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { sum } from '../domain/collection'
 import { commandersOf, freePlaces, identityOf, inDeck, lineGroups, lineState, missingCount, openCount, proxyCount, type CountState } from '../domain/deck'
 import { euro, moment } from '../domain/format'
 import type { Deck, DeckLine, MissingCard } from '../domain/types'
+import { RenameDeckDialog } from '../dialogs/RenameDeckDialog'
 import { useData } from '../store'
+import { PencilIcon } from '../ui/icons'
 import { Markdown } from '../ui/Markdown'
 import { Art, CardLink, Colors, CountCell, ManaCost, SectionHeader, Tag, TotalBox, useTitle } from '../ui/parts'
 import { DeckAnalysis } from './DeckAnalysis'
@@ -29,6 +32,7 @@ function DeckView({ deck, tab }: { deck: Deck; tab: Tab }) {
   const filter: LineFilter = shown === 'fehlen' || shown === 'proxies' ? shown : 'alle'
   const value = deck.lagerort_id === null ? undefined : valueByLocation.get(deck.lagerort_id)
   const commanders = commandersOf(deck)
+  const [renaming, setRenaming] = useState(false)
   const [missing, proxies, open] = [missingCount(deck), proxyCount(deck), openCount(deck)]
   // Reiter und Filter sind Adressen; eine geöffnete Karte bleibt dabei offen.
   const address = (to: Tab, show: LineFilter = 'alle') => {
@@ -44,11 +48,12 @@ function DeckView({ deck, tab }: { deck: Deck; tab: Tab }) {
         <span className="hero-covers">{commanders.map((c) => <Art key={c.oracle_id} url={c.bild} className="cover" />)}</span>
         <div className="hero-text">
           <p><Link to="/decks">Decks</Link></p>
-          <h1>{deck.anzeigename}</h1>
+          <h1>{deck.anzeigename}<button type="button" className="icon-button" onClick={() => setRenaming(true)} title="Anzeigename ändern" aria-label="Anzeigename ändern"><PencilIcon /></button></h1>
           <p>{deck.gebaut ? 'Gebautes Deck' : 'Deckidee'}{value !== undefined && ` · ${euro(value)} ohne Proxies`}</p>
         </div>
         {commanders.length > 0 && <Colors colors={identityOf(deck)} />}
       </header>
+      {renaming && <RenameDeckDialog deck={deck} onClose={() => setRenaming(false)} />}
       <div className="summary">
         <TotalBox count={deck.karten} target={100} />
         {(missing > 0 || filter === 'fehlen') && (

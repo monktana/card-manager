@@ -54,6 +54,8 @@ Alle Pfade unter `/api` gehen mit Token (Urheber „App“) oder Sitzung (Urhebe
 
 Alle Pfade unter `/api`, mit `Authorization: Bearer <APP_TOKEN>`. `GET /api/stand` liefert Lagerorte, Einträge und die offene Umsteck-Liste. Änderungen sind `POST` mit JSON und dem Kopf `Idempotency-Key`. Sie antworten mit `ergebnis` und dem neuen `stand`, und dieselbe ID wird nur einmal gebucht: `scan`, `eintrag/aendern`, `verschieben`, `loeschen`, `lagerort/anlegen`, `lagerort/aendern`, `lagerort/loeschen`, `umstecken/abhaken`, `deck/anzeigename`. Was die App in ein gebautes Deck bucht oder herausnimmt, ändert dessen Deckliste mit, nur den Commander nicht. Jede Buchung braucht einen Lagerort, eine Inventur zusätzlich `rest_nach` (Bulk), ein neues Deck einen oder zwei Commander. Die Modelle stehen in `src/card_manager/api.py`.
 
+`GET /api/suche/karten?name=` und `GET /api/suche/commander?name=` suchen Karten nach englischem oder deutschem Namen in den eigenen Scryfall-Daten, höchstens 60 Treffer (`mehr` zeigt, ob es weitere gibt). `GET /api/suche/drucke?oracle_id=` liefert die deutschen und englischen Druckversionen einer Karte, die unverändert als `druck` in eine Buchung passen. Wer Commander sein kann, leitet `card_search.py` aus Typ, Text und Legalität ab.
+
 `GET /api/buchungen` liest das Buchungsprotokoll, die neueste Buchung zuerst. Filter: `oracle_id`, `lagerort` (genauer Name), `wer`, `von`, `bis`, `nummer` (eine Buchung vollständig), `limit` und `vor` zum Blättern. `scan` nimmt dafür optional `herkunft` (`scan` oder `manuell`) und `scans` an, die einzelnen Schritte der Sitzung mit `wann`, `scryfall_id`, `name`, `foil`, `proxy` und `quelle` (`kamera`, `plus`, `minus`).
 
 ## Buchungsprotokoll

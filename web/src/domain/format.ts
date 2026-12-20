@@ -6,6 +6,9 @@ const TIME = new Intl.DateTimeFormat('de-DE', { timeStyle: 'short' })
 const SECONDS = new Intl.DateTimeFormat('de-DE', { timeStyle: 'medium' })
 
 export const euro = (value: number): string => EURO.format(value)
+const counted = (one: string, many: string) => (count: number): string => `${count.toLocaleString('de-DE')} ${count === 1 ? one : many}`
+export const cardCount = counted('Karte', 'Karten')
+export const entryCount = counted('Eintrag', 'Einträge')
 export const signed = (value: number): string => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '±0')
 
 const format = (formatter: Intl.DateTimeFormat) => (text: string) => {

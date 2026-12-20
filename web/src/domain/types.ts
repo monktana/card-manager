@@ -44,6 +44,29 @@ export interface Move {
   proxy?: boolean
 }
 
+/** Eine Druckversion aus der Suche. Geht unverändert als `druck` in eine Buchung. */
+export interface Printing {
+  scryfall_id: string
+  oracle_id: string
+  name: string
+  set_code: string
+  set_name: string
+  collector_number: string
+  lang: string
+  printed_name: string | null
+  image_url: string | null
+}
+
+/** Treffer der Karten- oder Commander-Suche. */
+export interface FoundCard {
+  oracle_id: string
+  name: string
+  name_de: string | null
+  kosten: string
+  typ: string
+  bild: string | null
+}
+
 export interface State {
   lagerorte: Location[]
   eintraege: Entry[]

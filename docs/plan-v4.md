@@ -89,5 +89,10 @@ Zuerst und einzeln live, weil jede Buchung davor verloren ist.
   - Filter und Ansicht stehen in der Adresse, die geöffnete Karte als `?karte=`.
   - Ein neues `LOGIN_PASSWORD` beendet alle Web-Sitzungen.
   - **0.14.1 nach dem ersten Test:** Filterleiste ein- und ausblendbar (das Fenster merkt es sich), Auswertung mit drei, zwei und einer Kachel je Zeile, Zahlen in Manakosten in der Schrift der Oberfläche (auch in der App).
-  - Der Umsteck-Liste fehlt bis Phase 16 das Abhaken.
-- **Phasen 16 bis 19:** offen. Als Nächstes Phase 16.
+- **Phase 16 Server 0.15.0:** fertig, noch nicht live. 310 Tests auf dem Server, 31 im Web, dazu alle Abläufe im Browser mit dem Demobestand.
+  - Die Commander-Regel wurde am 20.12.2026 mit Scryfalls `is:commander legal:commander` verglichen: 3.763 Karten, keine Abweichung. Hintergründe gehören dazu.
+  - Auswahl über Kästchen in der Tabelle, sie bleibt beim Filtern und Neuladen erhalten, aber nicht beim Wechsel der Seite.
+  - Ein neuer Bulk aus der Lagerort-Auswahl wird erst beim Speichern angelegt, ein neues Deck sofort (wie in der App). Gibt es schon eine Deckidee mit dem Namen, wird sie gebaut und behält ihren Commander.
+  - Bei *Proxies* lässt sich im Web der Behälter ändern.
+  - Bleibt die Antwort auf eine Buchung aus, darf man den Knopf noch einmal drücken. Gebucht wird nur einmal.
+- **Phasen 17 bis 19:** offen. Als Nächstes Phase 17.

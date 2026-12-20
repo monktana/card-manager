@@ -7,8 +7,10 @@ import {
 } from '../domain/collection'
 import { readView, writeView, type View } from '../domain/filterUrl'
 import { euro, placeLabel } from '../domain/format'
+import { AddCardDialog } from '../dialogs/AddCardDialog'
+import { DeleteDialog, EditEntryDialog, MoveSelectedDialog } from '../dialogs/EntryDialogs'
 import { useData } from '../store'
-import { DownIcon, DownloadIcon, FilterIcon, UpIcon } from '../ui/icons'
+import { DownIcon, DownloadIcon, FilterIcon, PencilIcon, PlusIcon, UpIcon } from '../ui/icons'
 import { Art, CardLink, Chip, CountCell, ManaCost, Tag, TextInput, TotalBox, useTitle } from '../ui/parts'
 import { FilterPanel } from './FilterPanel'
 
@@ -26,6 +28,8 @@ export function CollectionPage() {
   const { filter, sort, descending, grouped } = view
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [showFilters, setShowFilters] = useState(filtersAtStart)
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
+  const [dialog, setDialog] = useState<'add' | 'move' | 'delete' | Item | null>(null)
 
   // Die Eingabe bleibt flüssig, die Liste darf einen Moment später folgen.
   const wanted = useDeferredValue(filter)
@@ -46,6 +50,25 @@ export function CollectionPage() {
   const sortBy = (key: Sort) => change({ sort: key, descending: key === sort ? !descending : SORTS[key].descending })
   const active = activeCount(filter)
 
+  // Die Auswahl bleibt beim Filtern bestehen. Einträge, die es nicht mehr gibt, zählen nicht mehr mit.
+  const chosen = useMemo(() => items.filter((i) => selected.has(i.entry.id)), [items, selected])
+  const hidden = useMemo(() => {
+    const visible = new Set(result.items)
+    return chosen.filter((i) => !visible.has(i)).length
+  }, [chosen, result])
+  const select = (list: Item[], on: boolean) => setSelected((old) => {
+    const next = new Set(old)
+    for (const { entry } of list) {
+      if (on) next.add(entry.id)
+      else next.delete(entry.id)
+    }
+    return next
+  })
+  const finish = () => {
+    setSelected(new Set())
+    setDialog(null)
+  }
+
   return (
     <div className={showFilters ? 'collection filters-open' : 'collection'}>
       <aside aria-label="Filter"><FilterPanel filter={filter} locations={locations} onChange={(f) => change({ filter: f })} /></aside>
@@ -63,14 +86,25 @@ export function CollectionPage() {
             onChange={(text) => change({ filter: { ...readView(params).filter, text } })}
           />
           <Chip on={!grouped} onClick={() => change({ grouped: !grouped })}>Einzelne Einträge</Chip>
+          <button type="button" className="button primary add" onClick={() => setDialog('add')}><PlusIcon />Karte hinzufügen</button>
           <span className="exports">
-            <a className="button text" href="/api/export/sammlung.txt" download><DownloadIcon />sammlung.txt</a>
-            <a className="button text" href="/api/export/sammlung.csv" download><DownloadIcon />sammlung.csv</a>
+            <a className="button text" href="/api/export/sammlung.txt" title="sammlung.txt herunterladen" download><DownloadIcon /><span><span>sammlung</span>.txt</span></a>
+            <a className="button text" href="/api/export/sammlung.csv" title="sammlung.csv herunterladen" download><DownloadIcon /><span><span>sammlung</span>.csv</span></a>
           </span>
         </header>
-        <div className="summary">
+        {chosen.length > 0 ? (
+          <div className="summary selection" role="group" aria-label="Auswahl">
+            <TotalBox count={quantityOf(chosen)} />
+            <span>Karten in {chosen.length.toLocaleString('de-DE')} {chosen.length === 1 ? 'Eintrag' : 'Einträgen'} ausgewählt{hidden > 0 && `, ${hidden.toLocaleString('de-DE')} davon gerade ausgeblendet`}</span>
+            <span className="aside">
+              <button type="button" className="button" onClick={() => setDialog('move')}>Verschieben …</button>
+              <button type="button" className="button delete" onClick={() => setDialog('delete')}>Löschen …</button>
+              <button type="button" className="button text" onClick={() => setSelected(new Set())}>Auswahl aufheben</button>
+            </span>
+          </div>
+        ) : <div className="summary">
           <TotalBox count={quantityOf(result.items)} />
-          <span className="muted">{grouped ? `Karten, ${groups.length.toLocaleString('de-DE')} verschiedene` : `Karten in ${result.items.length.toLocaleString('de-DE')} Einträgen`}</span>
+          <span className="muted">{grouped ? `Karten, ${groups.length.toLocaleString('de-DE')} verschiedene` : `Karten in ${result.items.length.toLocaleString('de-DE')} ${result.items.length === 1 ? 'Eintrag' : 'Einträgen'}`}</span>
           <label className="sort">
             <span className="muted">Sortiert nach</span>
             <select value={sort} onChange={(e) => change({ sort: e.target.value as Sort, descending: SORTS[e.target.value as Sort].descending })}>
@@ -79,13 +113,14 @@ export function CollectionPage() {
             <button type="button" className="chip" aria-label={descending ? 'Absteigend, umkehren' : 'Aufsteigend, umkehren'} onClick={() => change({ descending: !descending })}>{descending ? '↓' : '↑'}</button>
           </label>
           <strong title="Ohne Proxies">{euro(sum(result.items, valueOf))}</strong>
-        </div>
+        </div>}
         {result.approximate && <p className="hint">Keine genauen Treffer, ähnliche Namen:</p>}
         {rows.length === 0 ? (
-          <p className="empty">{items.length === 0 ? 'Die Sammlung ist leer. Karten kommen über die App dazu.' : 'Keine Treffer.'}</p>
+          <p className="empty">{items.length === 0 ? 'Die Sammlung ist leer. Scanne Karten mit der App oder füge sie hier hinzu.' : 'Keine Treffer.'}</p>
         ) : (
           <Table
             rows={rows} sort={sort} descending={descending} onSort={sortBy}
+            all={result.items} selected={selected} onSelect={select} onEdit={setDialog}
             onToggle={(key) => setExpanded((old) => {
               const next = new Set(old)
               if (!next.delete(key)) next.add(key)
@@ -94,6 +129,10 @@ export function CollectionPage() {
           />
         )}
       </section>
+      {dialog === 'add' && <AddCardDialog onClose={() => setDialog(null)} />}
+      {dialog === 'move' && <MoveSelectedDialog items={chosen} onClose={() => setDialog(null)} onDone={finish} />}
+      {dialog === 'delete' && <DeleteDialog items={chosen} onClose={() => setDialog(null)} onDone={finish} />}
+      {dialog && typeof dialog === 'object' && <EditEntryDialog item={dialog} onClose={() => setDialog(null)} />}
     </div>
   )
 }
@@ -107,8 +146,13 @@ const ROW_HEIGHT = 44
 const DAY = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' })
 
 /** Dichte Tabelle. Nur sichtbare Zeilen stehen im Dokument, sonst wäre sie mit Tausenden Einträgen träge. */
-function Table({ rows, sort, descending, onSort, onToggle }: {
+function Table({ rows, all, selected, sort, descending, onSort, onToggle, onSelect, onEdit }: {
   rows: Row[]
+  /** Alle Einträge in der Liste, auch die in zugeklappten Karten. */
+  all: Item[]
+  selected: ReadonlySet<number>
+  onSelect: (items: Item[], on: boolean) => void
+  onEdit: (item: Item) => void
   sort: Sort
   descending: boolean
   onSort: (sort: Sort) => void
@@ -125,6 +169,7 @@ function Table({ rows, sort, descending, onSort, onToggle }: {
   return (
     <div className="table" role="table" aria-label="Sammlung" aria-rowcount={rows.length + 1} ref={scroller}>
       <div className="row head" role="row" aria-rowindex={1}>
+        <span role="columnheader"><SelectBox label="Alle in der Liste auswählen" items={all} selected={selected} onSelect={onSelect} /></span>
         {COLUMNS.map((column, i) => (
           <span
             key={i} role="columnheader" className={column.className}
@@ -139,12 +184,15 @@ function Table({ rows, sort, descending, onSort, onToggle }: {
       <div className="rows" role="rowgroup" style={{ height: virtual.getTotalSize() }}>
         {virtual.getVirtualItems().map(({ index, key, start }) => {
           const row = rows[index]!
+          const its = 'group' in row ? row.group.items : [row.item]
+          const name = 'group' in row ? groupName(row.group) : `${row.item.entry.name}, ${printing(row.item)}`
           return (
             <div
               key={key} role="row" aria-rowindex={index + 2} className={'item' in row && row.indent ? 'row indent' : 'row'}
-              style={{ transform: `translateY(${start}px)` }}
+              style={{ transform: `translateY(${start}px)` }} aria-selected={its.every((i) => selected.has(i.entry.id))}
             >
-              {'group' in row ? <GroupCells group={row.group} open={row.open} onToggle={onToggle} /> : <EntryCells item={row.item} />}
+              <span role="cell"><SelectBox label={`${name} auswählen`} items={its} selected={selected} onSelect={onSelect} /></span>
+              {'group' in row ? <GroupCells group={row.group} open={row.open} onToggle={onToggle} onEdit={onEdit} /> : <EntryCells item={row.item} onEdit={onEdit} />}
             </div>
           )
         })}
@@ -152,6 +200,31 @@ function Table({ rows, sort, descending, onSort, onToggle }: {
     </div>
   )
 }
+
+/** Auswahlkästchen für einen oder mehrere Einträge. Sind nur manche gewählt, zeigt es einen Strich. */
+function SelectBox({ label, items, selected, onSelect }: {
+  label: string
+  items: Item[]
+  selected: ReadonlySet<number>
+  onSelect: (items: Item[], on: boolean) => void
+}) {
+  const count = items.filter((i) => selected.has(i.entry.id)).length
+  const all = count > 0 && count === items.length
+  return (
+    <label className="select-box">
+      <input
+        type="checkbox" aria-label={label} checked={all} onChange={() => onSelect(items, !all)}
+        ref={(box) => {
+          if (box) box.indeterminate = count > 0 && !all
+        }}
+      />
+    </label>
+  )
+}
+
+const EditButton = ({ item, onEdit }: { item: Item; onEdit: (item: Item) => void }) => (
+  <button type="button" className="expand" aria-label={`${item.entry.name} bearbeiten`} title="Bearbeiten" onClick={() => onEdit(item)}><PencilIcon /></button>
+)
 
 /** Alle gleich: der Wert, sonst „3 Sets“. */
 function common(items: Item[], value: (item: Item) => string, plural: string): string {
@@ -166,7 +239,7 @@ const day = (text: string) => {
   return Number.isNaN(date.getTime()) ? '' : DAY.format(date)
 }
 
-function GroupCells({ group, open, onToggle }: { group: Group; open: boolean; onToggle: (key: string) => void }) {
+function GroupCells({ group, open, onToggle, onEdit }: { group: Group; open: boolean; onToggle: (key: string) => void; onEdit: (item: Item) => void }) {
   const { items } = group
   const { entry, card } = items[0]!
   const name = groupName(group)
@@ -188,7 +261,7 @@ function GroupCells({ group, open, onToggle }: { group: Group; open: boolean; on
       <span role="cell" className="right">{value > 0 ? euro(value) : '–'}</span>
       <span role="cell" className="widest right muted">{day(items.reduce((a, b) => (b.entry.hinzugefuegt > a ? b.entry.hinzugefuegt : a), ''))}</span>
       <span role="cell">
-        {items.length > 1 && (
+        {items.length === 1 ? <EditButton item={items[0]!} onEdit={onEdit} /> : (
           <button type="button" className="expand" aria-expanded={open} aria-label={open ? 'Einträge zuklappen' : `${items.length} Einträge zeigen`} onClick={() => onToggle(group.key)}>
             {open ? <UpIcon /> : <DownIcon />}
           </button>
@@ -198,7 +271,7 @@ function GroupCells({ group, open, onToggle }: { group: Group; open: boolean; on
   )
 }
 
-function EntryCells({ item }: { item: Item }) {
+function EntryCells({ item, onEdit }: { item: Item; onEdit: (item: Item) => void }) {
   const { entry, card } = item
   return (
     <>
@@ -214,7 +287,7 @@ function EntryCells({ item }: { item: Item }) {
       <span role="cell" className={isFree(item) ? 'wide' : 'wide muted'}>{isFree(item) ? 'frei' : 'im Deck'}</span>
       <span role="cell" className="right">{entry.preis === null ? '–' : euro(entry.preis)}</span>
       <span role="cell" className="widest right muted">{day(entry.hinzugefuegt)}</span>
-      <span role="cell" />
+      <span role="cell"><EditButton item={item} onEdit={onEdit} /></span>
     </>
   )
 }

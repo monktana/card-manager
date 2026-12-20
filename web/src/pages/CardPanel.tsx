@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { loadBookings } from '../api'
-import { cardDetail, freeQuantityOf, quantityOf, sum, valueOf, type CardDetail } from '../domain/collection'
+import { cardDetail, freeQuantityOf, quantityOf, sum, valueOf, type CardDetail, type Item } from '../domain/collection'
 import { euro, moment, placeLabel, technicalLabel } from '../domain/format'
 import type { Booking } from '../domain/types'
+import { AddCardDialog } from '../dialogs/AddCardDialog'
+import { EditEntryDialog } from '../dialogs/EntryDialogs'
 import { useData, useStore } from '../store'
-import { CloseIcon } from '../ui/icons'
+import { CloseIcon, PencilIcon, PlusIcon } from '../ui/icons'
 import { Art, CountCell, ManaCost, Segments, SymbolText, Tag } from '../ui/parts'
 
 const LANGUAGES = ['English', 'Deutsch'] as const
@@ -26,7 +28,8 @@ export function CardPanel({ name }: { name: string }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement)) close()
+      // Ist ein Dialog offen, gilt die Taste ihm.
+      if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement) && !document.querySelector('dialog[open]')) close()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
@@ -89,13 +92,15 @@ function Prices({ detail }: { detail: CardDetail }) {
   )
 }
 
-function Copies({ detail: { copies } }: { detail: CardDetail }) {
+function Copies({ detail: { copies, oracleId, name } }: { detail: CardDetail }) {
+  const [dialog, setDialog] = useState<'add' | Item | null>(null)
   return (
     <>
       <h3>Eigene Exemplare: {copies.length === 0 ? 'keine' : `${quantityOf(copies)}, davon ${freeQuantityOf(copies)} frei`}</h3>
       <ul className="lines">
-        {copies.map(({ entry, location }) => (
-          <li key={entry.id}>
+        {copies.map((item) => {
+          const { entry, location } = item
+          return <li key={entry.id}>
             <CountCell count={entry.anzahl} />
             <Art url={entry.image_url} />
             <span className="grow">
@@ -103,9 +108,13 @@ function Copies({ detail: { copies } }: { detail: CardDetail }) {
               <small>{entry.set_code.toUpperCase()} {entry.collector_number} · {entry.lang.toUpperCase()}<Tag foil={entry.foil} proxy={entry.proxy} /></small>
             </span>
             <span className="muted">{entry.preis !== null && euro(entry.preis)}</span>
+            <button type="button" className="icon-button muted" onClick={() => setDialog(item)} title="Bearbeiten" aria-label={`Bearbeiten: ${location ? placeLabel(location) : ''} ${entry.set_code.toUpperCase()} ${entry.collector_number}`}><PencilIcon /></button>
           </li>
-        ))}
+        })}
       </ul>
+      <p><button type="button" className="button" onClick={() => setDialog('add')}><PlusIcon />Exemplar hinzufügen</button></p>
+      {dialog === 'add' && <AddCardDialog card={{ oracle_id: oracleId, name }} onClose={() => setDialog(null)} />}
+      {dialog && dialog !== 'add' && <EditEntryDialog item={dialog} onClose={() => setDialog(null)} />}
     </>
   )
 }

@@ -10,10 +10,10 @@ import { LocationsPage } from './pages/LocationsPage'
 import { LoginPage } from './pages/LoginPage'
 import { MovesPage } from './pages/MovesPage'
 import { useStore } from './store'
-import { DeckBoxIcon, LogIcon, RefreshIcon, ShelfIcon, StackIcon, SwapIcon } from './ui/icons'
+import { CloseIcon, DeckBoxIcon, LogIcon, RefreshIcon, ShelfIcon, StackIcon, SwapIcon } from './ui/icons'
 
 export function App() {
-  const { data, loggedOut, problem, loading, reload } = useStore()
+  const { data, loggedOut, problem, loading, notice, say, reload } = useStore()
   const [params] = useSearchParams()
   const card = params.get('karte')
   if (loggedOut) return <LoginPage />
@@ -53,6 +53,9 @@ export function App() {
         </Routes>
       </main>
       {card && <CardPanel key={card} name={card} />}
+      <div className="notice-area" role="status">
+        {notice && <p className="notice">{notice}<button type="button" className="icon-button" onClick={() => say(null)} aria-label="Meldung schließen"><CloseIcon /></button></p>}
+      </div>
     </div>
   )
 }

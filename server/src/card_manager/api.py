@@ -18,10 +18,11 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationErro
 from starlette.requests import Request
 from starlette.responses import Response
 
-from card_manager import bookings, catalog, decks, export, journal
+from card_manager import bookings, card_search, catalog, decks, export, journal
 from card_manager.auth import LoginLocked, WrongPassword
 from card_manager.bookings import Author, Booking, Printing, Rejected, ScanItem
 from card_manager.db import Database
+from card_manager.names import CardNames, CardsMissing
 from card_manager.queries import BadRequest, NotFound
 from card_manager.sessions import WebSessions
 
@@ -167,6 +168,7 @@ Handler = Callable[[Request], Awaitable[Response]]
 
 def routes(db: Database, token: str | None, sessions: WebSessions) -> list[tuple[str, str, Handler]]:
     """Pfad, Methode und Behandlung. Ohne Token ist die API für die App abgeschaltet."""
+    names = CardNames(db)
 
     def protected(handle: Callable[[Request, Author], Awaitable[Response]]) -> Handler:
         async def checked(request: Request) -> Response:
@@ -239,6 +241,21 @@ def routes(db: Database, token: str | None, sessions: WebSessions) -> list[tuple
     async def cards(request: Request, _: Author) -> Response:
         return _json(request, {"karten": catalog.known_cards(db)})
 
+    def search(only_commanders: bool):
+        async def handle(request: Request, _: Author) -> Response:
+            text = request.query_params.get("name", "")
+            if len(text) > 200:
+                return _error("Der Name ist zu lang.", 400)
+            try:
+                return _json(request, card_search.by_name(db, names, text, only_commanders))
+            except CardsMissing as error:
+                return _error(str(error), 503)
+
+        return protected(handle)
+
+    async def printings(request: Request, _: Author) -> Response:
+        return _json(request, {"drucke": card_search.printings(db, request.query_params.get("oracle_id", ""))})
+
     async def journal_entries(request: Request, _: Author) -> Response:
         try:
             q = BuchungenFilter.model_validate(dict(request.query_params))
@@ -271,6 +288,9 @@ def routes(db: Database, token: str | None, sessions: WebSessions) -> list[tuple
         ("/api/decks", "GET", protected(all_decks)),
         ("/api/karten", "GET", protected(cards)),
         ("/api/buchungen", "GET", protected(journal_entries)),
+        ("/api/suche/karten", "GET", search(only_commanders=False)),
+        ("/api/suche/commander", "GET", search(only_commanders=True)),
+        ("/api/suche/drucke", "GET", protected(printings)),
         ("/api/export/sammlung.txt", "GET", protected(names_file)),
         ("/api/export/sammlung.csv", "GET", protected(csv_file)),
         ("/api/scan", "POST", change(Scan, None, scan)),

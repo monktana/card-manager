@@ -1,18 +1,22 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { commandersOf, identityOf, statusLine } from '../domain/deck'
-import { euro } from '../domain/format'
+import { euro, placeLabel } from '../domain/format'
 import type { Deck } from '../domain/types'
-import { useData } from '../store'
-import { DeckBoxIcon } from '../ui/icons'
+import { NewDeckDialog } from '../dialogs/NewDeckDialog'
+import { useData, useStore } from '../store'
+import { DeckBoxIcon, PlusIcon } from '../ui/icons'
 import { Art, Colors, SectionHeader, useTitle } from '../ui/parts'
 
 export function DecksPage() {
   useTitle('Decks')
   const { decks } = useData()
+  const [creating, setCreating] = useState(false)
+  const { say } = useStore()
   const groups = [['Gebaut', decks.filter((d) => d.gebaut)], ['Deckideen', decks.filter((d) => !d.gebaut)]] as const
   return (
     <div className="content wide-content">
-      <h1>Decks</h1>
+      <header className="page-head"><h1>Decks</h1><button type="button" className="button" onClick={() => setCreating(true)}><PlusIcon />Neues Deck</button></header>
       {decks.length === 0 && <p className="empty">Noch keine Decks. Decklisten legt Claude an.</p>}
       {groups.map(([title, list]) => list.length > 0 && (
         <section key={title}>
@@ -20,7 +24,11 @@ export function DecksPage() {
           <div className="tiles">{list.map((deck) => <DeckTile key={deck.id} deck={deck} />)}</div>
         </section>
       ))}
-      <p className="muted small">Decklisten ändert Claude.</p>
+      <p className="muted small">Decklisten ändert Claude. Was du in ein gebautes Deck legst oder herausnimmst, ändert seine Liste mit.</p>
+      {creating && <NewDeckDialog onClose={() => setCreating(false)} onCreated={(place) => {
+        setCreating(false)
+        say(`„${placeLabel(place)}“ angelegt.`)
+      }} />}
     </div>
   )
 }

@@ -2,6 +2,7 @@
 
 import unicodedata
 from dataclasses import dataclass
+from functools import cached_property
 
 from card_manager.db import Database
 
@@ -28,11 +29,24 @@ def fold(text: str) -> str:
     return " ".join("".join(c for c in plain if not unicodedata.combining(c)).casefold().split())
 
 
+def search_key(text: str) -> str:
+    """Wie `normalize` im Web: ohne Akzente, Apostrophe und Satzzeichen („Aang's“ → „aangs“)."""
+    for old, new in (("æ", "ae"), ("œ", "oe"), ("ø", "o"), ("'", "")):
+        text = fold(text).replace(old, new)
+    return " ".join("".join(c if c.isalnum() else " " for c in text).split())
+
+
 @dataclass(frozen=True)
 class _Index:
     version: tuple
     exact: dict[str, str]  # gefalteter Name -> Oracle-ID
     names: dict[str, str]  # Oracle-ID -> englischer Name
+    german: list[tuple[str, str]]  # Oracle-ID, deutscher Name
+
+    @cached_property
+    def keys(self) -> list[tuple[str, str]]:
+        """Suchschlüssel und Oracle-ID, erst gebraucht bei der ersten Suche."""
+        return [(search_key(name), oracle_id) for oracle_id, name in [*self.names.items(), *self.german]]
 
 
 class CardNames:
@@ -54,6 +68,23 @@ class CardNames:
 
     def name_of(self, oracle_id: str) -> str:
         return self._current().names[oracle_id]
+
+    def search(self, text: str) -> list[str]:
+        """Oracle-IDs aller Karten, deren englischer oder deutscher Name alle Wörter enthält. Die besten zuerst: ganzer
+        Name, dann Anfang des Namens, dann Anfang eines Worts."""
+        index = self._current()
+        wanted = search_key(text)
+        words = wanted.split()
+        if not words:
+            return []
+        best: dict[str, tuple] = {}
+        for key, oracle_id in index.keys:
+            if all(word in key for word in words):
+                rank = 0 if key == wanted else 1 if key.startswith(wanted) else 2 if f" {wanted}" in key else 3
+                order = (rank, len(key), key)
+                if oracle_id not in best or order < best[oracle_id]:
+                    best[oracle_id] = order
+        return sorted(best, key=lambda oracle_id: (best[oracle_id], oracle_id))
 
     def _current(self) -> _Index:
         stat = self._db.cards_path.stat()
@@ -85,4 +116,4 @@ class CardNames:
             if oracle_id in names:
                 for part in (name, *name.split(" // ")):
                     exact.setdefault(fold(part), oracle_id)
-        return _Index(version, exact, names)
+        return _Index(version, exact, names, [tuple(row) for row in german if row["oracle_id"] in names])

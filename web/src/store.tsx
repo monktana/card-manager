@@ -2,7 +2,7 @@
 // wieder in den Vordergrund kommt, denn App und Claude ändern denselben Bestand.
 
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { loadEverything, logOut, NotLoggedIn, type Everything } from './api'
+import { loadEverything, logOut, NoAnswer, NotLoggedIn, sendBooking, type BookingAnswer, type Everything } from './api'
 import { buildItems, sum, valueOf, type Item } from './domain/collection'
 import type { Card, Deck, Location, Move } from './domain/types'
 
@@ -22,7 +22,11 @@ interface Store {
   loading: boolean
   problem: string | null
   loggedOut: boolean
+  /** Kurze Meldung nach einer Buchung. */
+  notice: string | null
+  say: (notice: string | null) => void
   reload: () => void
+  book: (path: string, body: object, key: string) => Promise<BookingAnswer>
   leave: () => Promise<void>
 }
 
@@ -55,7 +59,9 @@ function prepare({ state, cards, decks }: Everything): Data {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<Data | null>(null)
+  const [loaded, setLoaded] = useState<Everything | null>(null)
+  const data = useMemo(() => loaded && prepare(loaded), [loaded])
+  const [notice, say] = useState<string | null>(null)
   const [loadedAt, setLoadedAt] = useState<Date | null>(null)
   const [loading, setLoading] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -71,7 +77,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     loadEverything(controller.signal)
       .then((everything) => {
         if (controller.signal.aborted) return
-        setData(prepare(everything))
+        setLoaded(everything)
         setLoadedAt(new Date())
         setProblem(null)
         setLoggedOut(false)
@@ -79,7 +85,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
         if (error instanceof NotLoggedIn) {
-          setData(null)
+          setLoaded(null)
           setLoggedOut(true)
         } else {
           setProblem(error instanceof Error ? error.message : String(error))
@@ -94,9 +100,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     await logOut()
     running.current?.abort()
     setLoading(false)
-    setData(null)
+    setLoaded(null)
     setLoggedOut(true)
   }, [])
+
+  const book = useCallback(async (path: string, body: object, key: string) => {
+    try {
+      const answer = await sendBooking(path, body, key)
+      // Der neue Bestand steht sofort da, Karten und Decklisten holt das Neuladen.
+      setLoaded((old) => old && { ...old, state: answer.stand })
+      reload()
+      return answer
+    } catch (error) {
+      if (error instanceof NotLoggedIn) {
+        running.current?.abort()
+        setLoading(false)
+        setLoaded(null)
+        setLoggedOut(true)
+      }
+      throw error
+    }
+  }, [reload])
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => say(null), 7_000)
+    return () => clearTimeout(timer)
+  }, [notice])
 
   useEffect(() => {
     reload()
@@ -113,8 +143,52 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [loggedOut, reload])
 
   const store = useMemo(
-    () => ({ data, loadedAt, loading, problem, loggedOut, reload, leave }),
-    [data, loadedAt, loading, problem, loggedOut, reload, leave],
+    () => ({ data, loadedAt, loading, problem, loggedOut, notice, say, reload, book, leave }),
+    [data, loadedAt, loading, problem, loggedOut, notice, reload, book, leave],
   )
   return <StoreContext value={store}>{children}</StoreContext>
+}
+
+/**
+ * Eine Änderung buchen und dabei zeigen, was läuft und was schiefging.
+ *
+ * Bleibt die Antwort aus, kann die Änderung trotzdem gebucht sein. Dieselbe Anfrage behält deshalb ihren Schlüssel,
+ * bis sie beantwortet ist: Noch einmal klicken bucht nicht doppelt.
+ */
+export function useBooking() {
+  const { book } = useStore()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const open = useRef<{ request: string; key: string } | null>(null)
+
+  const send = async (path: string, body: object): Promise<BookingAnswer> => {
+    const request = path + JSON.stringify(body)
+    const key = open.current?.request === request ? open.current.key : crypto.randomUUID()
+    open.current = { request, key }
+    try {
+      const answer = await book(path, body, key)
+      open.current = null
+      return answer
+    } catch (reason) {
+      if (!(reason instanceof NoAnswer)) open.current = null
+      throw reason
+    }
+  }
+
+  const run = async (action: (send: (path: string, body: object) => Promise<BookingAnswer>) => Promise<void>): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      await action(send)
+    } catch (reason) {
+      setError(
+        reason instanceof NoAnswer ? 'Keine Antwort vom Server. Versuche es noch einmal, gebucht wird nur einmal.'
+          : reason instanceof Error ? reason.message : String(reason),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { busy, error, setError, run }
 }

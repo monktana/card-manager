@@ -73,7 +73,7 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/` und `server/` (ab v4 auch
 - **Sammeländerung** nur im Web: viele verschiedene Änderungen vormerken, prüfen und zusammen buchen, alles oder nichts. Einträge lassen sich auch über eine eingefügte Liste markieren.
 - **Buchungsprotokoll:** Jede Änderung an Sammlung und Lagerorten wird mit Urheber (App, Web, Claude, Import) und Anzahl vorher → nachher protokolliert, unbegrenzt. Kein „Rückgängig“. Serverseitig fertig (0.13.0): Code, der Einträge oder Lagerorte ändert, muss in `journal.booking` laufen.
 
-**Stand und offene Punkte:** `docs/plan-v4.md`, davor `docs/plan-v3.md`. Server 0.14.1, die Weboberfläche ist vorerst nur zum Ansehen (Phase 15).
+**Stand und offene Punkte:** `docs/plan-v4.md`, davor `docs/plan-v3.md`. Server 0.15.0, die Weboberfläche kann ansehen und bearbeiten (Phase 16). Die Sammeländerung fehlt noch (Phase 17).
 
 **Nicht geplant:** Preisverlauf, Combos, Bracket-Prüfung, Starthand-Simulation, Handel, mehrere Nutzer, Zustand von Karten.
 
