@@ -448,3 +448,11 @@ def test_karten_der_sammlung(api):
 
 def test_karten_nur_mit_token(api):
     assert api.get("/api/karten").status_code == 401
+
+
+def test_nur_die_anzahl_aendern_behaelt_die_id(api, db):
+    before = entry(api, "mountain-en-5", 1)
+    post(api, "/api/eintrag/aendern", id=before["id"], anzahl=6, foil=False, proxy=False, lagerort_id=1)
+    after = entry(api, "mountain-en-5", 1)
+    assert (after["id"], after["anzahl"], after["hinzugefuegt"]) == (before["id"], 6, before["hinzugefuegt"])
+    assert deck_lines(db, "zwerge")["Mountain"] == 6

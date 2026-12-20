@@ -6,7 +6,7 @@ import { CloseIcon } from './icons'
  * Ein Dialog mit Formular. Eingabetaste und Hauptknopf lösen `onSubmit` aus, Escape schließt.
  * Er hängt direkt am Dokument, damit ein Dialog aus einem anderen heraus kein Formular im Formular ergibt.
  */
-export function Dialog({ title, onClose, onSubmit, submit, disabled, busy, error, danger, size, left, cancel = 'Abbrechen', children }: {
+export function Dialog({ title, onClose, onSubmit, submit, disabled, busy, error, danger, size, left, also, cancel = 'Abbrechen', children }: {
   title: string
   onClose: () => void
   onSubmit?: () => void
@@ -20,6 +20,8 @@ export function Dialog({ title, onClose, onSubmit, submit, disabled, busy, error
   size?: 'wide'
   /** Weitere Knöpfe links unten. */
   left?: ReactNode
+  /** Ein zweiter Knopf vor dem Hauptknopf. */
+  also?: ReactNode
   cancel?: string
   children: ReactNode
 }) {
@@ -62,6 +64,7 @@ export function Dialog({ title, onClose, onSubmit, submit, disabled, busy, error
             {left}
             <span className="gap" />
             <button type="button" className="button text" onClick={onClose} disabled={busy}>{cancel}</button>
+            {also}
             {submit && <button type="submit" className={danger ? 'button danger' : 'button primary'} disabled={disabled || busy}>{busy ? 'Moment …' : submit}</button>}
           </footer>
         )}

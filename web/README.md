@@ -18,6 +18,7 @@ cd web && npm ci && npm run dev
 
 - `src/domain/`: Regeln ohne Oberfläche. `collection.ts` und `search.ts` entsprechen `CollectionQuery.kt` und `Search.kt` der App. Änderungen immer an beiden, mit denselben Testfällen.
 - `src/store.tsx`: lädt den ganzen Bestand in den Browser. Gefiltert wird dort. `useBooking` schickt Änderungen: Bleibt eine Antwort aus, behält dieselbe Anfrage ihren Schlüssel und wird auch beim zweiten Klick nur einmal gebucht.
+- `src/staging.tsx`, `src/domain/staging.ts`: Auswahl und Vorgemerktes der Sammeländerung. `src/domain/cardList.ts` liest eingefügte Listen.
 - `src/dialogs/`: alles, was bucht (Einträge, manuelle Suche, Lagerorte, neues Deck, Anzeigename).
 - `src/pages/`, `src/ui/`: Seiten und Bausteine. Das Aussehen steht in `DESIGN.md`, der Stil in `src/styles.css`.
 

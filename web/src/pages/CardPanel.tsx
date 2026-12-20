@@ -6,6 +6,9 @@ import { euro, moment, placeLabel, technicalLabel } from '../domain/format'
 import type { Booking } from '../domain/types'
 import { AddCardDialog } from '../dialogs/AddCardDialog'
 import { EditEntryDialog } from '../dialogs/EntryDialogs'
+import { StageDialog } from '../dialogs/StageDialog'
+import { describeChange } from '../domain/staging'
+import { useStaging } from '../staging'
 import { useData, useStore } from '../store'
 import { CloseIcon, PencilIcon, PlusIcon } from '../ui/icons'
 import { Art, CountCell, ManaCost, Segments, SymbolText, Tag } from '../ui/parts'
@@ -94,6 +97,9 @@ function Prices({ detail }: { detail: CardDetail }) {
 
 function Copies({ detail: { copies, oracleId, name } }: { detail: CardDetail }) {
   const [dialog, setDialog] = useState<'add' | Item | null>(null)
+  const { staged } = useStaging()
+  const { locations } = useData()
+  const places = new Map(locations.map((l) => [l.id, l]))
   return (
     <>
       <h3>Eigene Exemplare: {copies.length === 0 ? 'keine' : `${quantityOf(copies)}, davon ${freeQuantityOf(copies)} frei`}</h3>
@@ -106,6 +112,7 @@ function Copies({ detail: { copies, oracleId, name } }: { detail: CardDetail }) 
             <span className="grow">
               <span>{location ? placeLabel(location) : '–'}</span>
               <small>{entry.set_code.toUpperCase()} {entry.collector_number} · {entry.lang.toUpperCase()}<Tag foil={entry.foil} proxy={entry.proxy} /></small>
+              {staged.has(entry.id) && <b className="staged">Vorgemerkt: {describeChange(staged.get(entry.id)!, places)}</b>}
             </span>
             <span className="muted">{entry.preis !== null && euro(entry.preis)}</span>
             <button type="button" className="icon-button muted" onClick={() => setDialog(item)} title="Bearbeiten" aria-label={`Bearbeiten: ${location ? placeLabel(location) : ''} ${entry.set_code.toUpperCase()} ${entry.collector_number}`}><PencilIcon /></button>
@@ -114,7 +121,9 @@ function Copies({ detail: { copies, oracleId, name } }: { detail: CardDetail }) 
       </ul>
       <p><button type="button" className="button" onClick={() => setDialog('add')}><PlusIcon />Exemplar hinzufügen</button></p>
       {dialog === 'add' && <AddCardDialog card={{ oracle_id: oracleId, name }} onClose={() => setDialog(null)} />}
-      {dialog && dialog !== 'add' && <EditEntryDialog item={dialog} onClose={() => setDialog(null)} />}
+      {dialog && dialog !== 'add' && (staged.has(dialog.entry.id)
+        ? <StageDialog items={[dialog]} onClose={() => setDialog(null)} />
+        : <EditEntryDialog item={dialog} onClose={() => setDialog(null)} />)}
     </>
   )
 }

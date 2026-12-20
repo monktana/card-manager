@@ -44,6 +44,26 @@ def printings(db: Database, oracle_id: str) -> list[dict]:
     return [dict(row) for row in rows]
 
 
+def translations(db: Database, scryfall_ids: list[str], lang: str) -> dict[str, str]:
+    """Zu jeder Druckversion die ID derselben Karte (Set und Nummer) in `lang`. Was es nicht gibt, fehlt."""
+    found = {}
+    with db.transaction() as con:
+        for scryfall_id in scryfall_ids:
+            row = con.execute(
+                """SELECT p.scryfall_id FROM cards.printings p
+                   JOIN (SELECT oracle_id, set_code, collector_number FROM cards.printings WHERE scryfall_id = :id
+                         UNION SELECT oracle_id, set_code, collector_number FROM main.printing_cache
+                         WHERE scryfall_id = :id) old
+                     ON p.set_code = old.set_code AND p.collector_number = old.collector_number
+                        AND p.oracle_id = old.oracle_id
+                   WHERE p.lang = :lang""",
+                {"id": scryfall_id, "lang": lang},
+            ).fetchone()
+            if row:
+                found[scryfall_id] = row[0]
+    return found
+
+
 def can_be_commander(data: dict) -> bool:
     """Scryfall speichert das nicht an der Karte, deshalb aus Typ, Text und Legalität abgeleitet.
 

@@ -21,12 +21,14 @@ export async function resolvePlace(
   return (await send('/api/lagerort/anlegen', { art: 'bulk', ...choice.neu })).ergebnis.lagerort_id!
 }
 
-export function PlaceField({ label = 'Lagerort', value, onChange, without }: {
+export function PlaceField({ label = 'Lagerort', value, onChange, without, empty = 'Lagerort wählen …' }: {
   label?: string
   value: PlaceChoice | null
   onChange: (choice: PlaceChoice) => void
   /** Dieser Lagerort steht nicht zur Wahl. */
   without?: number
+  /** Beschriftung, solange nichts gewählt ist. */
+  empty?: string
 }) {
   const [picking, setPicking] = useState(false)
   return (
@@ -34,7 +36,7 @@ export function PlaceField({ label = 'Lagerort', value, onChange, without }: {
       <span>{label}</span>
       <button type="button" className="place-field" onClick={() => setPicking(true)} aria-label={`${label}: ${value ? choiceLabel(value) : 'wählen'}`}>
         {value && <ChoiceImage choice={value} />}
-        <span className="grow"><span>{value ? choiceLabel(value) : 'Lagerort wählen …'}</span></span>
+        <span className="grow"><span>{value ? choiceLabel(value) : empty}</span></span>
         {value && <span className="muted">ändern</span>}
       </button>
       {picking && (

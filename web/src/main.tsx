@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router'
 import '@fontsource-variable/roboto-flex/wdth.css'
 import './styles.css'
 import { App } from './App'
+import { StagingProvider } from './staging'
 import { StoreProvider } from './store'
 
 createRoot(document.getElementById('root')!).render(
@@ -11,7 +12,9 @@ createRoot(document.getElementById('root')!).render(
     {/* Ohne Transitions: Filterfelder hängen an der Adresse und müssen sofort folgen. */}
     <BrowserRouter useTransitions={false}>
       <StoreProvider>
-        <App />
+        <StagingProvider>
+          <App />
+        </StagingProvider>
       </StoreProvider>
     </BrowserRouter>
   </StrictMode>,

@@ -61,6 +61,37 @@ class ScanItem:
     quantity: int
 
 
+@dataclass(frozen=True)
+class Seen:
+    """Ein Eintrag, wie ihn der Nutzer beim Vormerken gesehen hat."""
+
+    scryfall_id: str
+    foil: bool
+    proxy: bool
+    location_id: int
+    quantity: int
+
+
+@dataclass(frozen=True)
+class Portion:
+    """Exemplare, die nach einer Sammeländerung zusammen einen Eintrag bilden."""
+
+    quantity: int
+    foil: bool
+    proxy: bool
+    location_id: int
+    scryfall_id: str
+
+
+@dataclass(frozen=True)
+class EntryChange:
+    """Ein Eintrag einer Sammeländerung und was aus ihm wird. Ohne `portions` wird er gelöscht."""
+
+    entry_id: int
+    seen: Seen
+    portions: list[Portion]
+
+
 # --- Ablauf ---
 
 
@@ -178,6 +209,10 @@ class Booking:
             self.con.execute("DELETE FROM entries WHERE id = ?", (entry["id"],))
         else:
             self.con.execute("UPDATE entries SET quantity = quantity - ? WHERE id = ?", (count, entry["id"]))
+        self._touch(entry["location_id"], entry["oracle_id"])
+
+    def set_quantity(self, entry: sqlite3.Row, count: int) -> None:
+        self.con.execute("UPDATE entries SET quantity = ? WHERE id = ?", (count, entry["id"]))
         self._touch(entry["location_id"], entry["oracle_id"])
 
     def move(self, entry: sqlite3.Row, count: int, location_id: int, foil: bool, proxy: bool) -> int:
@@ -372,6 +407,11 @@ def change_entry(
     """Bearbeiten: Anzahl, Foil, Proxy, Lagerort oder Sprache. Anzahl 0 löscht."""
     entry = booking.entry(entry_id)
     booking.location(location_id)
+    same_place = (entry["foil"], entry["proxy"], entry["location_id"]) == (foil, proxy, location_id)
+    if quantity > 0 and same_place and (printing is None or printing.scryfall_id == entry["scryfall_id"]):
+        # Nur die Anzahl: Der Eintrag behält seine ID, damit Auswahl und Vorgemerktes im Web ihn wiederfinden.
+        booking.set_quantity(entry, quantity)
+        return {"eintrag": entry_id}
     booking.take(entry, entry["quantity"])
     if quantity == 0:
         return {"geloescht": entry_id}
@@ -409,6 +449,57 @@ def delete(booking: Booking, ids: list[int]) -> dict:
         count += entry["quantity"]
         booking.take(entry, entry["quantity"])
     return {"geloescht": count}
+
+
+def change_many(booking: Booking, changes_: list[EntryChange]) -> dict:
+    """Sammeländerung: viele Einträge auf einmal. Weicht einer vom gesehenen Stand ab, ändert sich nichts."""
+    con = booking.con
+    if len({c.entry_id for c in changes_}) != len(changes_):
+        raise Rejected("Ein Eintrag ist doppelt genannt.", 400)
+    entries: dict[int, sqlite3.Row] = {}
+    outdated = []
+    for change in changes_:
+        row = con.execute("SELECT * FROM entries WHERE id = ?", (change.entry_id,)).fetchone()
+        now = row and Seen(
+            row["scryfall_id"], bool(row["foil"]), bool(row["proxy"]), row["location_id"], row["quantity"]
+        )
+        if now == change.seen:
+            entries[change.entry_id] = row
+        else:
+            outdated.append(row["name"] if row else _name_of(con, change.seen.scryfall_id))
+    if outdated:
+        more = f" und {len(outdated) - 5} weitere" if len(outdated) > 5 else ""
+        raise Rejected(f"Nichts gebucht. Inzwischen geändert: {', '.join(outdated[:5])}{more}.")
+    for change in changes_:
+        for portion in change.portions:
+            booking.location(portion.location_id)
+            if portion.scryfall_id != change.seen.scryfall_id:
+                _same_card(con, portion.scryfall_id, entries[change.entry_id])
+    # Erst alles herausnehmen, dann alles ablegen. So stört sich nichts, wenn zwei Einträge die Plätze tauschen.
+    for entry in entries.values():
+        booking.take(entry, entry["quantity"])
+    for change in changes_:
+        entry = entries[change.entry_id]
+        for p in change.portions:
+            booking.add(
+                p.scryfall_id, entry["oracle_id"], entry["name"], p.foil, p.proxy, p.location_id, p.quantity,
+                entry["added_at"],
+            )
+    before = sum(entry["quantity"] for entry in entries.values())
+    return {"eintraege": len(changes_), "exemplare": sum(p.quantity for c in changes_ for p in c.portions) - before}
+
+
+def _name_of(con: sqlite3.Connection, scryfall_id: str) -> str:
+    row = con.execute("SELECT name FROM cards.printings WHERE scryfall_id = ?", (scryfall_id,)).fetchone()
+    return row[0] if row else "ein gelöschter Eintrag"
+
+
+def _same_card(con: sqlite3.Connection, scryfall_id: str, entry: sqlite3.Row) -> None:
+    row = con.execute("SELECT oracle_id FROM cards.printings WHERE scryfall_id = ?", (scryfall_id,)).fetchone()
+    if row is None:
+        raise Rejected(f"Die neue Druckversion von {entry['name']} kennt der Server nicht.", 400)
+    if row[0] != entry["oracle_id"]:
+        raise Rejected(f"Die neue Druckversion von {entry['name']} ist eine andere Karte.", 400)
 
 
 def create_location(booking: Booking, place: Place, commanders: list[tuple[str, str]] | None = None) -> dict:

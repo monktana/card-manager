@@ -131,6 +131,45 @@ class Verschieben(Model):
     lagerort_id: int
 
 
+class Gesehen(Model):
+    scryfall_id: Annotated[str, Field(min_length=1, max_length=64)]
+    foil: bool
+    proxy: bool
+    lagerort_id: int
+    anzahl: Count
+
+
+class Ziel(Model):
+    anzahl: Count
+    foil: bool
+    proxy: bool
+    lagerort_id: int
+    scryfall_id: Annotated[str, Field(min_length=1, max_length=64)]
+
+
+class SammelZeile(Model):
+    id: int
+    gesehen: Gesehen
+    # Leer heißt löschen. Mehrere Ziele teilen den Eintrag auf.
+    ziele: Annotated[list[Ziel], Field(max_length=5)]
+
+    def entry_change(self) -> bookings.EntryChange:
+        g = self.gesehen
+        return bookings.EntryChange(
+            self.id, bookings.Seen(g.scryfall_id, g.foil, g.proxy, g.lagerort_id, g.anzahl),
+            [bookings.Portion(z.anzahl, z.foil, z.proxy, z.lagerort_id, z.scryfall_id) for z in self.ziele],
+        )
+
+
+class Sammelaenderung(Model):
+    zeilen: Annotated[list[SammelZeile], Field(min_length=1, max_length=2000)]
+
+
+class Uebersetzen(Model):
+    sprache: Literal["de", "en"]
+    scryfall_ids: Annotated[list[str], Field(max_length=2000)]
+
+
 class Ids(Model):
     ids: Annotated[list[int], Field(min_length=1, max_length=2000)]
 
@@ -256,6 +295,16 @@ def routes(db: Database, token: str | None, sessions: WebSessions) -> list[tuple
     async def printings(request: Request, _: Author) -> Response:
         return _json(request, {"drucke": card_search.printings(db, request.query_params.get("oracle_id", ""))})
 
+    async def translate(request: Request, _: Author) -> Response:
+        body = await request.body()
+        if len(body) > MAX_BODY:
+            return _error("Die Anfrage ist zu groß.", 413)
+        try:
+            wanted = Uebersetzen.model_validate_json(body)
+        except ValidationError as error:
+            return _error("Ungültige Anfrage: " + error.errors()[0]["msg"], 400)
+        return _json(request, {"drucke": card_search.translations(db, wanted.scryfall_ids, wanted.sprache)})
+
     async def journal_entries(request: Request, _: Author) -> Response:
         try:
             q = BuchungenFilter.model_validate(dict(request.query_params))
@@ -291,12 +340,16 @@ def routes(db: Database, token: str | None, sessions: WebSessions) -> list[tuple
         ("/api/suche/karten", "GET", search(only_commanders=False)),
         ("/api/suche/commander", "GET", search(only_commanders=True)),
         ("/api/suche/drucke", "GET", protected(printings)),
+        ("/api/suche/uebersetzungen", "POST", protected(translate)),
         ("/api/export/sammlung.txt", "GET", protected(names_file)),
         ("/api/export/sammlung.csv", "GET", protected(csv_file)),
         ("/api/scan", "POST", change(Scan, None, scan)),
         ("/api/eintrag/aendern", "POST", change(EintragAendern, "Bearbeitet", entry)),
         ("/api/verschieben", "POST", change(
             Verschieben, "Verschoben", lambda b, d: bookings.move(b, [(t.id, t.anzahl) for t in d.eintraege], d.lagerort_id)
+        )),
+        ("/api/sammelaenderung", "POST", change(
+            Sammelaenderung, "Sammeländerung", lambda b, d: bookings.change_many(b, [z.entry_change() for z in d.zeilen])
         )),
         ("/api/loeschen", "POST", change(Ids, "Gelöscht", lambda b, d: bookings.delete(b, d.ids))),
         ("/api/lagerort/anlegen", "POST", change(LagerortAnlegen, "Lagerort angelegt", lambda b, d: bookings.create_location(

@@ -7,8 +7,13 @@ import {
 } from '../domain/collection'
 import { readView, writeView, type View } from '../domain/filterUrl'
 import { euro, placeLabel } from '../domain/format'
+import { describeChange } from '../domain/staging'
 import { AddCardDialog } from '../dialogs/AddCardDialog'
 import { DeleteDialog, EditEntryDialog, MoveSelectedDialog } from '../dialogs/EntryDialogs'
+import { PasteListDialog } from '../dialogs/PasteListDialog'
+import { StagedOverview } from '../dialogs/StagedOverview'
+import { StageDialog } from '../dialogs/StageDialog'
+import { useStaging } from '../staging'
 import { useData } from '../store'
 import { DownIcon, DownloadIcon, FilterIcon, PencilIcon, PlusIcon, UpIcon } from '../ui/icons'
 import { Art, CardLink, Chip, CountCell, ManaCost, Tag, TextInput, TotalBox, useTitle } from '../ui/parts'
@@ -28,12 +33,21 @@ export function CollectionPage() {
   const { filter, sort, descending, grouped } = view
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [showFilters, setShowFilters] = useState(filtersAtStart)
-  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
-  const [dialog, setDialog] = useState<'add' | 'move' | 'delete' | Item | null>(null)
+  const { staged, selected, setSelected } = useStaging()
+  const [onlySelected, setOnlySelected] = useState(false)
+  const [dialog, setDialog] = useState<'add' | 'move' | 'delete' | 'paste' | 'stage' | 'overview' | Item | null>(null)
+
+  // Aus der Übersicht geöffnet, führt das Bearbeiten dorthin zurück.
+  const [backToOverview, setBackToOverview] = useState(false)
 
   // Die Eingabe bleibt flüssig, die Liste darf einen Moment später folgen.
   const wanted = useDeferredValue(filter)
-  const result = useMemo(() => filterItems(items, wanted), [items, wanted])
+  // Die Auswahl bleibt beim Filtern bestehen. Einträge, die es nicht mehr gibt, zählen nicht mehr mit.
+  const chosen = useMemo(() => items.filter((i) => selected.has(i.entry.id)), [items, selected])
+  const filtered = useMemo(() => filterItems(items, wanted), [items, wanted])
+  const result = useMemo(
+    () => (onlySelected && chosen.length > 0 ? { items: chosen, approximate: false } : filtered), [onlySelected, chosen, filtered],
+  )
   const groups = useMemo(() => (grouped ? groupItems(result.items, sort, descending) : []), [grouped, result, sort, descending])
   const rows = useMemo<Row[]>(
     () =>
@@ -50,8 +64,6 @@ export function CollectionPage() {
   const sortBy = (key: Sort) => change({ sort: key, descending: key === sort ? !descending : SORTS[key].descending })
   const active = activeCount(filter)
 
-  // Die Auswahl bleibt beim Filtern bestehen. Einträge, die es nicht mehr gibt, zählen nicht mehr mit.
-  const chosen = useMemo(() => items.filter((i) => selected.has(i.entry.id)), [items, selected])
   const hidden = useMemo(() => {
     const visible = new Set(result.items)
     return chosen.filter((i) => !visible.has(i)).length
@@ -66,6 +78,7 @@ export function CollectionPage() {
   })
   const finish = () => {
     setSelected(new Set())
+    setOnlySelected(false)
     setDialog(null)
   }
 
@@ -86,6 +99,7 @@ export function CollectionPage() {
             onChange={(text) => change({ filter: { ...readView(params).filter, text } })}
           />
           <Chip on={!grouped} onClick={() => change({ grouped: !grouped })}>Einzelne Einträge</Chip>
+          <button type="button" className="button text paste" onClick={() => setDialog('paste')}>Liste einfügen</button>
           <button type="button" className="button primary add" onClick={() => setDialog('add')}><PlusIcon />Karte hinzufügen</button>
           <span className="exports">
             <a className="button text" href="/api/export/sammlung.txt" title="sammlung.txt herunterladen" download><DownloadIcon /><span><span>sammlung</span>.txt</span></a>
@@ -97,9 +111,11 @@ export function CollectionPage() {
             <TotalBox count={quantityOf(chosen)} />
             <span>Karten in {chosen.length.toLocaleString('de-DE')} {chosen.length === 1 ? 'Eintrag' : 'Einträgen'} ausgewählt{hidden > 0 && `, ${hidden.toLocaleString('de-DE')} davon gerade ausgeblendet`}</span>
             <span className="aside">
+              <button type="button" className="chip" aria-pressed={onlySelected} onClick={() => setOnlySelected(!onlySelected)}>Nur Auswahl zeigen</button>
+              <button type="button" className="button" onClick={() => setDialog('stage')}>Vormerken …</button>
               <button type="button" className="button" onClick={() => setDialog('move')}>Verschieben …</button>
               <button type="button" className="button delete" onClick={() => setDialog('delete')}>Löschen …</button>
-              <button type="button" className="button text" onClick={() => setSelected(new Set())}>Auswahl aufheben</button>
+              <button type="button" className="button text" onClick={finish}>Auswahl aufheben</button>
             </span>
           </div>
         ) : <div className="summary">
@@ -128,11 +144,41 @@ export function CollectionPage() {
             })}
           />
         )}
+        {staged.size > 0 && (
+          <div className="staged-bar">
+            <span><b>{staged.size.toLocaleString('de-DE')}</b> {staged.size === 1 ? 'Änderung' : 'Änderungen'} vorgemerkt, noch nicht gebucht</span>
+            <button type="button" className="button primary" onClick={() => setDialog('overview')}>Übersicht und buchen …</button>
+          </div>
+        )}
       </section>
+      {dialog === 'paste' && (
+        <PasteListDialog
+          onClose={() => setDialog(null)}
+          onMarked={() => {
+            setOnlySelected(true)
+            setDialog(null)
+          }}
+        />
+      )}
+      {dialog === 'stage' && <StageDialog items={chosen} onClose={() => setDialog(null)} />}
+      {dialog === 'overview' && (
+        <StagedOverview
+          onClose={() => setDialog(null)}
+          onEdit={(item) => {
+            setBackToOverview(true)
+            setDialog(item)
+          }}
+        />
+      )}
       {dialog === 'add' && <AddCardDialog onClose={() => setDialog(null)} />}
       {dialog === 'move' && <MoveSelectedDialog items={chosen} onClose={() => setDialog(null)} onDone={finish} />}
       {dialog === 'delete' && <DeleteDialog items={chosen} onClose={() => setDialog(null)} onDone={finish} />}
-      {dialog && typeof dialog === 'object' && <EditEntryDialog item={dialog} onClose={() => setDialog(null)} />}
+      {dialog && typeof dialog === 'object' && (staged.has(dialog.entry.id)
+        ? <StageDialog items={[dialog]} onClose={() => {
+            setDialog(backToOverview ? 'overview' : null)
+            setBackToOverview(false)
+          }} />
+        : <EditEntryDialog item={dialog} onClose={() => setDialog(null)} />)}
     </div>
   )
 }
@@ -222,6 +268,16 @@ function SelectBox({ label, items, selected, onSelect }: {
   )
 }
 
+/** Was für einen Eintrag vorgemerkt ist. */
+function StagedNote({ item }: { item: Item }) {
+  const { staged } = useStaging()
+  const { locations } = useData()
+  const change = staged.get(item.entry.id)
+  if (!change) return null
+  const text = describeChange(change, new Map(locations.map((l) => [l.id, l])))
+  return <b className="staged" title={`Vorgemerkt: ${text}`}>{text}</b>
+}
+
 const EditButton = ({ item, onEdit }: { item: Item; onEdit: (item: Item) => void }) => (
   <button type="button" className="expand" aria-label={`${item.entry.name} bearbeiten`} title="Bearbeiten" onClick={() => onEdit(item)}><PencilIcon /></button>
 )
@@ -241,6 +297,8 @@ const day = (text: string) => {
 
 function GroupCells({ group, open, onToggle, onEdit }: { group: Group; open: boolean; onToggle: (key: string) => void; onEdit: (item: Item) => void }) {
   const { items } = group
+  const { staged } = useStaging()
+  const waiting = items.filter((i) => staged.has(i.entry.id)).length
   const { entry, card } = items[0]!
   const name = groupName(group)
   const german = groupNameDe(group)
@@ -252,6 +310,7 @@ function GroupCells({ group, open, onToggle, onEdit }: { group: Group; open: boo
       <span role="cell" className="name">
         <CardLink id={group.key}>{name}</CardLink>{german && german !== name && <small>{german}</small>}
         <Tag foil={items.every((i) => i.entry.foil)} proxy={items.every((i) => i.entry.proxy)} />
+        {items.length === 1 ? <StagedNote item={items[0]!} /> : waiting > 0 && <b className="staged">{waiting} vorgemerkt</b>}
       </span>
       <span role="cell"><ManaCost cost={card?.kosten ?? ''} /></span>
       <span role="cell" className="wide muted">{card?.typ}</span>
@@ -278,7 +337,7 @@ function EntryCells({ item, onEdit }: { item: Item; onEdit: (item: Item) => void
       <span role="cell"><CountCell count={entry.anzahl} /></span>
       <span role="cell"><Art url={entry.image_url} /></span>
       <span role="cell" className="name">
-        <CardLink id={entry.oracle_id}>{entry.printed_name ?? entry.name}</CardLink><Tag foil={entry.foil} proxy={entry.proxy} />
+        <CardLink id={entry.oracle_id}>{entry.printed_name ?? entry.name}</CardLink><Tag foil={entry.foil} proxy={entry.proxy} /><StagedNote item={item} />
       </span>
       <span role="cell"><ManaCost cost={card?.kosten ?? ''} /></span>
       <span role="cell" className="wide muted">{card?.typ}</span>

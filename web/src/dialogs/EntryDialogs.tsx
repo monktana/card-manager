@@ -1,11 +1,13 @@
 // Einträge bearbeiten, verschieben und löschen, einzeln und für eine Auswahl.
 
 import { useState } from 'react'
-import { loadPrintings, ServerError } from '../api'
+import { loadPrintings, loadTranslations, ServerError } from '../api'
 import { quantityOf, type Item } from '../domain/collection'
 import { cardCount, entryCount, placeLabel } from '../domain/format'
 import { choiceLabel, type PlaceChoice } from '../domain/places'
+import { stage, type Change } from '../domain/staging'
 import type { Printing } from '../domain/types'
+import { useStaging } from '../staging'
 import { useBooking, useData, useStore } from '../store'
 import { Dialog } from '../ui/Dialog'
 import { Art, Segments, Switch, Tag } from '../ui/parts'
@@ -18,7 +20,7 @@ const TOO_MANY = `Höchstens ${MAX_ENTRIES.toLocaleString('de-DE')} Einträge au
 
 const currentPlace = (item: Item): PlaceChoice | null => (item.location ? { place: item.location } : null)
 
-const About = ({ item: { entry } }: { item: Item }) => (
+export const About = ({ item: { entry } }: { item: Item }) => (
   <div className="about">
     <Art url={entry.image_url} />
     <div>
@@ -33,6 +35,7 @@ export function EditEntryDialog({ item, onClose }: { item: Item; onClose: () => 
   const { entry } = item
   const { locations } = useData()
   const { say } = useStore()
+  const { put } = useStaging()
   const { busy, error, run } = useBooking()
   const [count, setCount] = useState(entry.anzahl)
   const [foil, setFoil] = useState(entry.foil)
@@ -60,12 +63,23 @@ export function EditEntryDialog({ item, onClose }: { item: Item; onClose: () => 
     onClose()
   })
 
+  const note = () => run(async (send) => {
+    const change: Change = { anzahl: count, foil, proxy, nach: { lagerort_id: await resolvePlace(target!, locations, send) } }
+    if (otherLanguage) {
+      const scryfall_id = (await loadTranslations([entry.scryfall_id], lang.toLowerCase()))[entry.scryfall_id]
+      change.sprache = { lang: lang.toLowerCase(), ...(scryfall_id && { scryfall_id }) }
+    }
+    put([[entry.id, stage(entry, change)]])
+    onClose()
+  })
+
   if (step === 'move') return <MovePartDialog item={item} onBack={() => setStep(null)} onClose={onClose} />
   if (step === 'delete') return <DeleteDialog items={[item]} onClose={() => setStep(null)} onDone={onClose} />
   return (
     <Dialog
       title="Eintrag bearbeiten" submit="Speichern" disabled={!changed || !target} busy={busy} error={error} onSubmit={save} onClose={onClose}
       left={<button type="button" className="button text delete" disabled={busy} onClick={() => setStep('delete')}>Löschen …</button>}
+      also={<button type="button" className="button" disabled={!changed || !target || busy} onClick={note} title="Später zusammen mit anderen Änderungen buchen">Vormerken</button>}
     >
       <About item={item} />
       <Stepper label="Anzahl" value={count} onChange={setCount} />
@@ -84,6 +98,7 @@ function MovePartDialog({ item, onBack, onClose }: { item: Item; onBack: () => v
   const { entry } = item
   const { locations } = useData()
   const { say } = useStore()
+  const { put } = useStaging()
   const { busy, error, run } = useBooking()
   const [count, setCount] = useState(1)
   const [target, setTarget] = useState<PlaceChoice | null>(null)
@@ -93,8 +108,15 @@ function MovePartDialog({ item, onBack, onClose }: { item: Item; onBack: () => v
     say(`${count} × ${entry.printed_name ?? entry.name} nach „${choiceLabel(target!)}“ verschoben.`)
     onClose()
   })
+  const note = () => run(async (send) => {
+    put([[entry.id, stage(entry, { nach: { lagerort_id: await resolvePlace(target!, locations, send), teil: count } })]])
+    onClose()
+  })
   return (
-    <Dialog title="Exemplare verschieben" submit="Verschieben" cancel="Zurück" disabled={!target} busy={busy} error={error} onSubmit={move} onClose={onBack}>
+    <Dialog
+      title="Exemplare verschieben" submit="Verschieben" cancel="Zurück" disabled={!target} busy={busy} error={error} onSubmit={move} onClose={onBack}
+      also={<button type="button" className="button" disabled={!target || busy} onClick={note}>Vormerken</button>}
+    >
       <About item={item} />
       <p className="muted">Von: {item.location ? placeLabel(item.location) : '–'}<Tag foil={entry.foil} proxy={entry.proxy} /></p>
       <Stepper label="Anzahl" value={count} onChange={setCount} max={entry.anzahl} />

@@ -59,6 +59,14 @@ export const searchCards = (kind: 'karten' | 'commander', name: string, signal: 
 export const loadPrintings = async (oracleId: string, signal?: AbortSignal): Promise<Printing[]> =>
   (await get<{ drucke: Printing[] }>(`/api/suche/drucke?${new URLSearchParams({ oracle_id: oracleId })}`, signal)).drucke
 
+/** Zu jeder Druckversion (Scryfall-ID) dieselbe Karte in einer anderen Sprache. Was es nicht gibt, fehlt. */
+export async function loadTranslations(scryfallIds: string[], sprache: string): Promise<Record<string, string>> {
+  const response = await request('/api/suche/uebersetzungen', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sprache, scryfall_ids: scryfallIds }),
+  })
+  return ((await response.json()) as { drucke: Record<string, string> }).drucke
+}
+
 /** Was der Server nach einer Buchung meldet. Die Felder hängen von der Änderung ab. */
 export interface BookingAnswer {
   ergebnis: { lagerort_id?: number; wiederholt?: boolean }
