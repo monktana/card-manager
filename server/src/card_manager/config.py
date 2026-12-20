@@ -35,6 +35,8 @@ class Settings:
     db_path: Path
     redirect_uris: tuple[str, ...] = CLAUDE_REDIRECTS
     app_token: str | None = field(default=None, repr=False)
+    # Die gebaute Weboberfläche. Ohne Ordner gibt es nur API und MCP.
+    web_dir: Path | None = None
 
     def __post_init__(self) -> None:
         url = urlparse(self.public_url)
@@ -66,4 +68,5 @@ class Settings:
             login_password=env["LOGIN_PASSWORD"],
             db_path=db_path_from(env),
             app_token=env.get("APP_TOKEN") or None,
+            web_dir=Path(env["WEB_DIR"]) if env.get("WEB_DIR") else None,
         )

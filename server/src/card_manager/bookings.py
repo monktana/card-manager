@@ -1,4 +1,4 @@
-"""Was die App bucht: Scans, Bearbeiten, Verschieben, Löschen und Lagerorte.
+"""Was App und Weboberfläche buchen: Scans, Bearbeiten, Verschieben, Löschen und Lagerorte.
 
 Die Deckliste eines gebauten Decks folgt seinem Lagerort. Jede Buchung merkt sich, welche Karten sie in
 Deck-Lagerorten berührt hat, und gleicht am Ende die Decklisten daran an.
@@ -10,12 +10,13 @@ import sqlite3
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from card_manager import catalog, changes, decks, journal, queries
 from card_manager.db import Database
 
-AUTHOR = "App"
 INVENTORY = "Inventur"
+Author = Literal["App", "Web"]
 PROXIES = ("bulk", "Proxies")
 KEEP_REQUESTS = timedelta(days=30)
 
@@ -65,7 +66,7 @@ class ScanItem:
 
 def run(
     db: Database, key: str, kind: str, change: Callable[["Booking"], dict],
-    scans: Sequence[journal.SingleScan] = (),
+    scans: Sequence[journal.SingleScan] = (), author: Author = "App",
 ) -> dict:
     """Führt eine Änderung genau einmal aus und gibt Ergebnis und neuen Stand zurück.
 
@@ -78,8 +79,8 @@ def run(
         if done:
             result = json.loads(done[0]) | {"wiederholt": True}
         else:
-            with journal.booking(con, AUTHOR, kind, request_key=key, scans=scans, always=kind == INVENTORY):
-                booking = Booking(con)
+            with journal.booking(con, author, kind, request_key=key, scans=scans, always=kind == INVENTORY):
+                booking = Booking(con, author)
                 result = change(booking)
                 booking.finish()
             con.execute("INSERT INTO api_requests VALUES (?, ?, ?)", (key, json.dumps(result), _now()))
@@ -151,6 +152,7 @@ class Booking:
     """Eine Änderung in einer Transaktion. Merkt sich, welche Karten in welchem Deck-Lagerort berührt wurden."""
 
     con: sqlite3.Connection
+    author: Author = "App"
     touched: dict[int, set[str]] = field(default_factory=dict)
     inventories: set[int] = field(default_factory=set)
 
@@ -213,7 +215,7 @@ class Booking:
     def finish(self) -> None:
         """Gleicht die Decklisten der berührten Deck-Lagerorte an."""
         for location_id, oracle_ids in self.touched.items():
-            follow(self.con, location_id, oracle_ids, inventory=location_id in self.inventories)
+            follow(self, location_id, oracle_ids, inventory=location_id in self.inventories)
 
     def _touch(self, location_id: int, oracle_id: str) -> None:
         kind = self.con.execute("SELECT kind FROM locations WHERE id = ?", (location_id,)).fetchone()
@@ -221,9 +223,10 @@ class Booking:
             self.touched.setdefault(location_id, set()).add(oracle_id)
 
 
-def follow(con: sqlite3.Connection, location_id: int, oracle_ids: set[str], inventory: bool = False) -> None:
+def follow(booking: Booking, location_id: int, oracle_ids: set[str], inventory: bool = False) -> None:
     """Setzt in der Deckliste die Anzahl dieser Karten auf das, was im Lagerort liegt."""
-    deck = deck_of(con, location_id)
+    con = booking.con
+    deck = deck_of(booking, location_id)
     if deck is None:
         return
     inside, outside = [], []
@@ -265,19 +268,17 @@ def follow(con: sqlite3.Connection, location_id: int, oracle_ids: set[str], inve
             "Hinein: " + ", ".join(inside) + "." if inside else "",
             "Hinaus: " + ", ".join(outside) + "." if outside else "",
         ) if part) or "Keine Abweichung."
-        con.execute(
-            "INSERT INTO changelog (decklist_id, at, author, text) VALUES (?, ?, ?, ?)",
-            (deck["id"], _now(), AUTHOR, text.strip()),
-        )
+        _log(booking, deck["id"], text.strip())
 
 
 def deck_of(
-    con: sqlite3.Connection, location_id: int, commanders: list[tuple[str, str]] | None = None
+    booking: Booking, location_id: int, commanders: list[tuple[str, str]] | None = None
 ) -> sqlite3.Row | None:
     """Die Deckliste eines Deck-Lagerorts. Fehlt sie, wird sie angelegt, aber nur mit Commander.
 
     `commanders` (Oracle-ID, Name) gelten nur für eine neue Deckliste oder eine Deckidee ohne Commander.
     """
+    con = booking.con
     location = con.execute("SELECT * FROM locations WHERE id = ?", (location_id,)).fetchone()
     if location is None or location["kind"] != "deck":
         return None
@@ -291,13 +292,13 @@ def deck_of(
         # Eine Deckidee wird gebaut: Sie bekommt den Lagerort.
         deck_id = same["id"]
         con.execute("UPDATE decklists SET location_id = ? WHERE id = ?", (location_id, deck_id))
-        _log(con, deck_id, f"Gebaut im Lagerort Deck: {location['name']}.")
+        _log(booking, deck_id, f"Gebaut im Lagerort Deck: {location['name']}.")
     else:
         deck_id = con.execute(
             "INSERT INTO decklists (name, location_id, created_at) VALUES (?, ?, ?)",
             (location["name"], location_id, _now()),
         ).lastrowid
-        _log(con, deck_id, "Deckliste zum neuen Deck-Lagerort angelegt.")
+        _log(booking, deck_id, "Deckliste zum neuen Deck-Lagerort angelegt.")
     has_commander = con.execute(
         "SELECT 1 FROM decklist_lines WHERE decklist_id = ? AND section = 'commander'", (deck_id,)
     ).fetchone()
@@ -306,7 +307,7 @@ def deck_of(
             raise Rejected(f"Ein neues Deck braucht einen Commander. Lege „{location['name']}“ mit Commander an.", 400)
         for oracle_id, name in commanders:
             changes._add(con, deck_id, oracle_id, name, "commander", 1, None, False)
-        _log(con, deck_id, "Commander: " + ", ".join(name for _, name in commanders) + ".")
+        _log(booking, deck_id, "Commander: " + ", ".join(name for _, name in commanders) + ".")
     return con.execute("SELECT * FROM decklists WHERE id = ?", (deck_id,)).fetchone()
 
 
@@ -333,7 +334,7 @@ def scan(
         for item in items:
             p = item.printing
             booking.add(p.scryfall_id, p.oracle_id, p.name, item.foil, item.proxy, location_id, item.quantity)
-    deck_of(booking.con, location_id)
+    deck_of(booking, location_id)
     return {"karten": sum(item.quantity for item in items), "lagerort_id": location_id}
 
 
@@ -354,7 +355,7 @@ def _inventory(booking: Booking, location_id: int, items: list[ScanItem], rest_i
         if count > 0:
             p = printings[(scryfall_id, foil, proxy)]
             booking.add(scryfall_id, p.oracle_id, p.name, foil, proxy, location_id, count)
-    deck = deck_of(booking.con, location_id)
+    deck = deck_of(booking, location_id)
     listed = {
         row[0] for row in booking.con.execute(
             "SELECT oracle_id FROM decklist_lines WHERE decklist_id = ? AND section != 'kandidaten'", (deck["id"],)
@@ -428,7 +429,7 @@ def set_display_name(booking: Booking, decklist_id: int, value: str | None) -> d
         text = changes.apply_display_name(booking.con, decklist_id, value)
     except changes.ChangeRejected as error:
         raise Rejected(str(error), 400) from error
-    _log(booking.con, decklist_id, text)
+    _log(booking, decklist_id, text)
     return {"anzeigename": queries.display_name(booking.con, decklist_id)}
 
 
@@ -458,16 +459,16 @@ def rename_location(
     )
     if deck and kind == "bulk":
         booking.con.execute("UPDATE decklists SET location_id = NULL WHERE id = ?", (deck["id"],))
-        _log(booking.con, deck["id"], f"Lagerort ist jetzt Bulk: {name}, die Deckliste ist wieder eine Deckidee.")
+        _log(booking, deck["id"], f"Lagerort ist jetzt Bulk: {name}, die Deckliste ist wieder eine Deckidee.")
     elif deck and deck["name"] != name:
         if booking.con.execute("SELECT 1 FROM decklists WHERE name = ? AND id != ?", (name, deck["id"])).fetchone():
             raise Rejected(f"Es gibt schon eine Deckliste „{name}“.")
         booking.con.execute("UPDATE decklists SET name = ? WHERE id = ?", (name, deck["id"]))
-        _log(booking.con, deck["id"], f"Umbenannt von {deck['name']} in {name}.")
+        _log(booking, deck["id"], f"Umbenannt von {deck['name']} in {name}.")
     elif kind == "deck" and not deck:
         oracle_ids = {r[0] for r in booking.con.execute("SELECT oracle_id FROM entries WHERE location_id = ?", (location_id,))}
         booking.touched.setdefault(location_id, set()).update(oracle_ids)
-        deck_of(booking.con, location_id)
+        deck_of(booking, location_id)
     return {"lagerort_id": location_id}
 
 
@@ -488,7 +489,7 @@ def delete_location(booking: Booking, location_id: int, target_id: int | None) -
     deck = booking.con.execute("SELECT * FROM decklists WHERE location_id = ?", (location_id,)).fetchone()
     if deck:
         booking.con.execute("UPDATE decklists SET location_id = NULL WHERE id = ?", (deck["id"],))
-        _log(booking.con, deck["id"], "Lagerort gelöscht, die Deckliste ist wieder eine Deckidee.")
+        _log(booking, deck["id"], "Lagerort gelöscht, die Deckliste ist wieder eine Deckidee.")
     booking.con.execute("DELETE FROM locations WHERE id = ?", (location_id,))
     return {"lagerort_id": target_id}
 
@@ -515,7 +516,7 @@ def _location_id(booking: Booking, place: Place, commanders: list[tuple[str, str
     new = booking.con.execute(
         "INSERT INTO locations (kind, name, container) VALUES (?, ?, ?)", (kind, name, container)
     ).lastrowid
-    deck_of(booking.con, new, commanders)
+    deck_of(booking, new, commanders)
     return new
 
 
@@ -535,10 +536,10 @@ def _count(quantity: int, name: str) -> str:
     return f"{quantity}x {name}" if quantity > 1 else name
 
 
-def _log(con: sqlite3.Connection, decklist_id: int, text: str) -> None:
-    con.execute(
+def _log(booking: Booking, decklist_id: int, text: str) -> None:
+    booking.con.execute(
         "INSERT INTO changelog (decklist_id, at, author, text) VALUES (?, ?, ?, ?)",
-        (decklist_id, _now(), AUTHOR, text),
+        (decklist_id, _now(), booking.author, text),
     )
 
 

@@ -136,6 +136,9 @@ MIGRATIONS = [
     );
     CREATE INDEX booking_scans_booking ON booking_scans (booking_id);
     """,
+    """
+    CREATE TABLE web_sessions (token_hash TEXT PRIMARY KEY, created_at REAL NOT NULL, expires_at REAL NOT NULL);
+    """,
 ]
 
 

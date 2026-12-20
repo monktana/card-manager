@@ -1,6 +1,6 @@
 # Server
 
-MCP-Connector für Claude, später auch die API der App. Claude kann Sammlung, Karten und Decklisten lesen und nach Freigabe Decks ändern (tauschen, Kandidaten, Kategorien, Commander, Deckideen).
+MCP-Connector für Claude, API der App und Weboberfläche (gebaut aus `../web`). Claude kann Sammlung, Karten und Decklisten lesen und nach Freigabe Decks ändern (tauschen, Kandidaten, Kategorien, Commander, Deckideen).
 
 ## Entwickeln
 
@@ -16,15 +16,18 @@ $env:PUBLIC_URL = "http://localhost:8000"; $env:LOGIN_PASSWORD = "mindestens-16-
 uv run uvicorn card_manager.app:from_env --factory
 ```
 
+Ohne `WEB_DIR` läuft der Server ohne Weboberfläche. Wie man beides zusammen startet, steht in `../web/README.md`.
+
 ## Einstellungen
 
 | Variable | Bedeutung |
 |---|---|
 | `PUBLIC_URL` | Öffentliche Adresse ohne Pfad, z. B. `https://cards.example.com`. Die einzige Stelle, an der die Domain steht. |
-| `LOGIN_PASSWORD` | Passwort, mit dem die Verbindung in Claude bestätigt wird, mindestens 16 Zeichen |
+| `LOGIN_PASSWORD` | Passwort für die Verbindung in Claude und die Anmeldung im Web, mindestens 16 Zeichen. Ein neues Passwort beendet alle Web-Sitzungen. |
 | `DB_PATH` | Pfad der SQLite-Datei, im Container `/data/card-manager.db` |
 | `BACKUP_DIR` | Ordner für Sicherungen, sonst `backups` neben der Datenbank |
-| `APP_TOKEN` | Token, mit dem sich die App anmeldet, mindestens 32 Zeichen. Ohne ihn ist `/api` abgeschaltet. |
+| `APP_TOKEN` | Token, mit dem sich die App anmeldet, mindestens 32 Zeichen. Ohne ihn ist `/api` für die App abgeschaltet. |
+| `WEB_DIR` | Ordner mit der gebauten Weboberfläche, im Container `/app/web` |
 
 ## Deployment mit Coolify
 
@@ -35,11 +38,17 @@ uv run uvicorn card_manager.app:from_env --factory
    sudo mkdir -p /mnt/app-data/card-manager /var/backups/card-manager
    sudo chown 10001:10001 /mnt/app-data/card-manager /var/backups/card-manager
    ```
-3. **Anwendung anlegen:** Build Pack *Dockerfile*, Base Directory `/server`, Dockerfile Location `/Dockerfile`, Port `8000`.
+3. **Anwendung anlegen:** Build Pack *Dockerfile*, Base Directory `/` (bis 0.13.1 `/server`), Dockerfile Location `/Dockerfile`, Port `8000`.
 4. **Domain:** die Adresse mit `https://` eintragen.
 5. **Umgebungsvariablen:** `PUBLIC_URL`, `LOGIN_PASSWORD`, `APP_TOKEN` und `BACKUP_DIR=/backups`. Im Passwort nur Buchstaben und Ziffern, weil Coolify ein `$` als Variable deutet.
 6. **Speicher:** zwei *Directory Mounts*, `/mnt/app-data/card-manager` auf `/data` und `/var/backups/card-manager` auf `/backups`. Die Sicherungen liegen auf der Serverplatte, weil Hetzner-Backups angehängte Volumes nicht enthalten.
 7. **Deployen** und `https://<domain>/health` öffnen. Dort muss `{"status":"ok"}` stehen.
+
+## Weboberfläche
+
+Die Weboberfläche liegt unter derselben Adresse wie der Server. `POST /api/anmelden` mit `{"passwort": …}` setzt ein Sitzungs-Cookie (90 Tage, verlängert sich bei Nutzung), `POST /api/abmelden` beendet die Sitzung. Fünf falsche Passwörter sperren die Web-Anmeldung für 15 Minuten, die Verbindung von Claude bleibt davon unberührt.
+
+Alle Pfade unter `/api` gehen mit Token (Urheber „App“) oder Sitzung (Urheber „Web“). Schreibende Anfragen mit Sitzung müssen den `Origin` der eigenen Seite tragen. `GET /api/export/sammlung.txt` und `GET /api/export/sammlung.csv` liefern den Export im Format der App.
 
 ## API für die App
 

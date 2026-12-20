@@ -14,10 +14,11 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
-from card_manager import api, backup, jobs, login_page, tools
+from card_manager import api, backup, jobs, login_page, tools, website
 from card_manager.auth import LoginExpired, LoginLocked, SingleUserProvider, WrongPassword
 from card_manager.config import Settings, backup_dir_from
 from card_manager.db import Database
+from card_manager.sessions import WebSessions
 
 VERSION = version("card-manager")
 
@@ -71,7 +72,7 @@ def create_app(
             con.execute("SELECT 1")
         return JSONResponse({"status": "ok"})
 
-    for path, method, handle in api.routes(db, settings.app_token):
+    for path, method, handle in api.routes(db, settings.app_token, WebSessions(settings, db, clock)):
         server.custom_route(path, methods=[method])(handle)
 
     expired = "Diese Anmeldung ist abgelaufen. Starte die Verbindung in Claude noch einmal."
@@ -98,7 +99,7 @@ def create_app(
             return login_page.form(login_id, settings.redirect_uris, "Das Passwort stimmt nicht.", 401)
         return RedirectResponse(target, 302, {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
-    return server.streamable_http_app(
+    app = server.streamable_http_app(
         # Ohne Sitzungen im Speicher übersteht die Verbindung ein neues Deployment.
         stateless_http=True,
         json_response=True,
@@ -107,6 +108,9 @@ def create_app(
             allowed_origins=[settings.public_url, "https://claude.ai", "https://claude.com"],
         ),
     )
+    if settings.web_dir:
+        app.router.routes.append(website.route(settings.web_dir))
+    return app
 
 
 def from_env() -> Starlette:

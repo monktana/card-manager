@@ -1,4 +1,7 @@
-"""HTTP-API für die App. Ein fester Token, JSON hinein und hinaus.
+"""HTTP-API für App und Weboberfläche, JSON hinein und hinaus.
+
+Die App meldet sich mit einem festen Token an, der Browser mit einem Sitzungs-Cookie (`sessions.py`). Daran
+erkennt der Server den Urheber einer Buchung.
 
 Jede Änderung braucht den Kopf `Idempotency-Key` und antwortet mit Ergebnis und neuem Stand.
 """
@@ -7,17 +10,20 @@ import gzip
 import hmac
 import json
 from collections.abc import Awaitable, Callable
-from datetime import UTC
+from datetime import UTC, datetime
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 from starlette.requests import Request
 from starlette.responses import Response
 
-from card_manager import bookings, catalog, decks, journal
-from card_manager.bookings import Booking, Printing, Rejected, ScanItem
+from card_manager import bookings, catalog, decks, export, journal
+from card_manager.auth import LoginLocked, WrongPassword
+from card_manager.bookings import Author, Booking, Printing, Rejected, ScanItem
 from card_manager.db import Database
 from card_manager.queries import BadRequest, NotFound
+from card_manager.sessions import WebSessions
 
 MAX_BODY = 2_000_000
 Kind = Literal["deck", "bulk"]
@@ -152,15 +158,58 @@ class BuchungenFilter(Model):
     limit: Annotated[int, Field(ge=1, le=200)] = 50
 
 
-def routes(db: Database, token: str | None) -> list[tuple[str, str, Callable[[Request], Awaitable[Response]]]]:
-    """Pfad, Methode und Behandlung. Ohne Token ist die API abgeschaltet."""
+class Anmeldung(Model):
+    passwort: Annotated[str, Field(max_length=500)]
+
+
+Handler = Callable[[Request], Awaitable[Response]]
+
+
+def routes(db: Database, token: str | None, sessions: WebSessions) -> list[tuple[str, str, Handler]]:
+    """Pfad, Methode und Behandlung. Ohne Token ist die API für die App abgeschaltet."""
+
+    def protected(handle: Callable[[Request, Author], Awaitable[Response]]) -> Handler:
+        async def checked(request: Request) -> Response:
+            if "authorization" in request.headers:
+                return _refused(request, token) or await handle(request, "App")
+            if not sessions.valid(request):
+                return _error("Nicht angemeldet.", 401)
+            if request.method != "GET" and not sessions.same_origin(request):
+                return _error("Die Anfrage kommt von einer fremden Seite.", 403)
+            response = await handle(request, "Web")
+            sessions.renew(request, response)
+            return response
+
+        return checked
+
+    async def log_in(request: Request) -> Response:
+        if not sessions.same_origin(request):
+            return _error("Die Anfrage kommt von einer fremden Seite.", 403)
+        body = await request.body()
+        if len(body) > 2_000:
+            return _error("Die Anfrage ist zu groß.", 413)
+        response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+        try:
+            sessions.log_in(Anmeldung.model_validate_json(body).passwort, response)
+        except ValidationError:
+            return _error("Ungültige Anfrage.", 400)
+        except WrongPassword:
+            return _error("Das Passwort stimmt nicht.", 401)
+        except LoginLocked:
+            return _error("Zu viele Fehlversuche. Warte 15 Minuten.", 429)
+        return response
+
+    async def log_out(request: Request) -> Response:
+        if not sessions.same_origin(request):
+            return _error("Die Anfrage kommt von einer fremden Seite.", 403)
+        response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+        sessions.log_out(request, response)
+        return response
 
     def change(model: type[Model], kind: str | None, action: Callable[[Booking, Model], dict]):
         """`kind` ist die Art im Buchungsprotokoll. Nur ein Scan bestimmt sie selbst."""
 
-        async def handle(request: Request) -> Response:
-            if problem := _refused(request, token):
-                return problem
+        async def handle(request: Request, author: Author) -> Response:
             key = request.headers.get("idempotency-key", "")
             if not 8 <= len(key) <= 100:
                 return _error("Der Kopf Idempotency-Key fehlt.", 400)
@@ -174,31 +223,23 @@ def routes(db: Database, token: str | None) -> list[tuple[str, str, Callable[[Re
             try:
                 return _json(request, bookings.run(
                     db, key, kind or data.booking_kind(), lambda booking: action(booking, data),
-                    [s.single() for s in getattr(data, "scans", [])],
+                    [s.single() for s in getattr(data, "scans", [])], author,
                 ))
             except Rejected as error:
                 return _error(str(error), error.status)
 
-        return handle
+        return protected(handle)
 
-    async def state(request: Request) -> Response:
-        if problem := _refused(request, token):
-            return problem
+    async def state(request: Request, _: Author) -> Response:
         return _json(request, {"stand": bookings.state(db)})
 
-    async def all_decks(request: Request) -> Response:
-        if problem := _refused(request, token):
-            return problem
+    async def all_decks(request: Request, _: Author) -> Response:
         return _json(request, {"decks": decks.all_decks(db)})
 
-    async def cards(request: Request) -> Response:
-        if problem := _refused(request, token):
-            return problem
+    async def cards(request: Request, _: Author) -> Response:
         return _json(request, {"karten": catalog.known_cards(db)})
 
-    async def journal_entries(request: Request) -> Response:
-        if problem := _refused(request, token):
-            return problem
+    async def journal_entries(request: Request, _: Author) -> Response:
         try:
             q = BuchungenFilter.model_validate(dict(request.query_params))
             wanted = journal.Filter(q.nummer, q.oracle_id, q.lagerort, q.wer, q.von, q.bis, q.vor)
@@ -207,6 +248,12 @@ def routes(db: Database, token: str | None) -> list[tuple[str, str, Callable[[Re
             return _error("Ungültige Anfrage: " + error.errors()[0]["msg"], 400)
         except (BadRequest, NotFound) as error:
             return _error(str(error), 404 if isinstance(error, NotFound) else 400)
+
+    async def names_file(_: Request, __: Author) -> Response:
+        return _download("sammlung.txt", "text/plain", export.names_file(db, datetime.now(ZoneInfo(journal.LOCAL)).date()))
+
+    async def csv_file(_: Request, __: Author) -> Response:
+        return _download("sammlung.csv", "text/csv", export.csv_file(db))
 
     def scan(b: Booking, d: Scan) -> dict:
         items = [ScanItem(k.druck.printing(), k.foil, k.proxy, k.anzahl) for k in d.karten]
@@ -218,10 +265,14 @@ def routes(db: Database, token: str | None) -> list[tuple[str, str, Callable[[Re
         return bookings.change_entry(b, d.id, d.anzahl, d.foil, d.proxy, d.lagerort_id, printing)
 
     return [
-        ("/api/stand", "GET", state),
-        ("/api/decks", "GET", all_decks),
-        ("/api/karten", "GET", cards),
-        ("/api/buchungen", "GET", journal_entries),
+        ("/api/anmelden", "POST", log_in),
+        ("/api/abmelden", "POST", log_out),
+        ("/api/stand", "GET", protected(state)),
+        ("/api/decks", "GET", protected(all_decks)),
+        ("/api/karten", "GET", protected(cards)),
+        ("/api/buchungen", "GET", protected(journal_entries)),
+        ("/api/export/sammlung.txt", "GET", protected(names_file)),
+        ("/api/export/sammlung.csv", "GET", protected(csv_file)),
         ("/api/scan", "POST", change(Scan, None, scan)),
         ("/api/eintrag/aendern", "POST", change(EintragAendern, "Bearbeitet", entry)),
         ("/api/verschieben", "POST", change(
@@ -267,6 +318,11 @@ def _json(request: Request, data: dict) -> Response:
         body = gzip.compress(body, 5)
         headers["Content-Encoding"] = "gzip"
     return Response(body, 200, headers, "application/json")
+
+
+def _download(name: str, media_type: str, text: str) -> Response:
+    headers = {"Cache-Control": "no-store", "Content-Disposition": f'attachment; filename="{name}"'}
+    return Response(text.encode(), 200, headers, media_type)
 
 
 def _error(message: str, status: int) -> Response:

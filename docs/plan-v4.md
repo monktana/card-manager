@@ -39,7 +39,7 @@ Entschieden am 19.12.2026 (Grilling). Begriffe: `GLOSSARY.md` (App, Weboberfläc
 
 - Ein Push auf `main` deployt über Coolify sofort. Jede Phase entsteht auf einem eigenen Branch und kommt erst nach Freigabe des Nutzers auf `main`.
 - Vor einer Datenbankänderung sichert der Server beim Start selbst (ab 0.13.1).
-- **Vor dem Übernehmen von Phase 15** muss der Nutzer in Coolify das Base Directory umstellen, sonst scheitert der Build.
+- **Vor dem Übernehmen von Phase 15** muss der Nutzer in Coolify das Base Directory von `/server` auf `/` umstellen, sonst scheitert der Build. Dockerfile Location bleibt `/Dockerfile`. Scheitert er, läuft die alte Version weiter.
 
 ## Phase 14: Buchungsprotokoll auf dem Server
 
@@ -73,6 +73,7 @@ Zuerst und einzeln live, weil jede Buchung davor verloren ist.
 ## Phase 18: App
 
 - Einzelne Scans mit Uhrzeit und Herkunft mitschicken, manuelles Hinzufügen kennzeichnen.
+- Fehler beheben: Bei fehlenden Karten zeigt die App unter „Umstecken aus“ und „frei in“ Rohdaten (JSON) statt der Lagerorte, weil `Deck.kt` die Objekte in `liegt_in` als Text liest.
 
 ## Phase 19: Doku
 
@@ -84,4 +85,8 @@ Zuerst und einzeln live, weil jede Buchung davor verloren ist.
   - Die heutige App schickt nicht mit, ob gescannt oder von Hand hinzugefügt wurde. Beides steht bis Phase 18 als „Hinzugefügt“ im Protokoll, eine Inventur ist erkennbar.
   - Abhaken der Umsteck-Liste und Anzeigenamen ändern die Sammlung nicht und stehen nicht darin. Das Abhaken hat seinen Zeitpunkt schon an der Umsteck-Liste, der Anzeigename steht im Änderungsprotokoll.
 - **Server 0.13.1:** Sicherung vor jeder Datenbankumstellung.
-- **Phasen 15 bis 19:** offen. Als Nächstes Phase 15.
+- **Phase 15 Server 0.14.0:** fertig auf dem Branch `v4-weboberflaeche`, noch nicht live. 286 Tests auf dem Server, 26 im Web. Im Browser mit einem Demobestand von 1.800 Einträgen geprüft, in breiten und schmalen Fenstern. Der Container-Build ist noch nicht gelaufen, weil es auf dem Mac kein Docker gibt.
+  - Filter und Ansicht stehen in der Adresse, die geöffnete Karte als `?karte=`.
+  - Ein neues `LOGIN_PASSWORD` beendet alle Web-Sitzungen.
+  - Der Umsteck-Liste fehlt bis Phase 16 das Abhaken.
+- **Phasen 16 bis 19:** offen. Als Nächstes Phase 16.

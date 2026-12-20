@@ -52,6 +52,30 @@ class WrongPassword(Exception):
     pass
 
 
+class PasswordGate:
+    """Prüft das eine Passwort und sperrt nach zu vielen Fehlversuchen.
+
+    Claude und die Weboberfläche haben je eine eigene Sperre, damit Fehlversuche auf der öffentlichen
+    Login-Seite die Verbindung von Claude nicht blockieren. Gezählt wird für alle zusammen: Es gibt nur
+    ein Passwort und einen Nutzer.
+    """
+
+    def __init__(self, password: str, clock: Callable[[], float]):
+        self._password = password
+        self._clock = clock
+        self._failures: list[float] = []
+
+    def check(self, password: str) -> None:
+        now = self._clock()
+        self._failures = [t for t in self._failures if t > now - LOCK_SECONDS]
+        if len(self._failures) >= MAX_FAILURES:
+            raise LoginLocked
+        if not hmac.compare_digest(password.encode(), self._password.encode()):
+            self._failures.append(now)
+            raise WrongPassword
+        self._failures.clear()
+
+
 def _hash(secret: str) -> str:
     return hashlib.sha256(secret.encode()).hexdigest()
 
@@ -61,7 +85,7 @@ class SingleUserProvider(OAuthAuthorizationServerProvider[AuthorizationCode, Ref
         self._settings = settings
         self._db = db
         self._clock = clock
-        self._failures: list[float] = []
+        self._gate = PasswordGate(settings.login_password, clock)
 
     # --- Clients ---
 
@@ -114,14 +138,7 @@ class SingleUserProvider(OAuthAuthorizationServerProvider[AuthorizationCode, Ref
         now = self._clock()
         if not self.login_pending(login_id):
             raise LoginExpired
-        # Bewusst für alle zusammen gezählt: Es gibt nur ein Passwort und einen Nutzer.
-        self._failures = [t for t in self._failures if t > now - LOCK_SECONDS]
-        if len(self._failures) >= MAX_FAILURES:
-            raise LoginLocked
-        if not hmac.compare_digest(password.encode(), self._settings.login_password.encode()):
-            self._failures.append(now)
-            raise WrongPassword
-        self._failures.clear()
+        self._gate.check(password)
 
         code = secrets.token_urlsafe(32)
         with self._db.transaction() as con:

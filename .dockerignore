@@ -1,0 +1,12 @@
+# Der Build braucht nur Server und Weboberfläche.
+*
+!server
+!web
+server/.venv
+server/tests
+web/node_modules
+web/dist
+**/__pycache__
+**/.pytest_cache
+**/*.db*
+**/.env*
