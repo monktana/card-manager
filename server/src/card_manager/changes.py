@@ -535,9 +535,44 @@ def delete_idea(db: Database, deck_name: str) -> dict:
     with db.transaction() as con:
         deck = _deck(con, deck_name)
         if deck["location_id"] is not None:
-            raise ChangeRejected(f"„{deck['name']}“ ist ein gebautes Deck und lässt sich nicht löschen.")
+            raise ChangeRejected(f"„{deck['name']}“ ist ein gebautes Deck. Abgebaut lässt es sich mit deck_loeschen löschen.")
         con.execute("DELETE FROM decklists WHERE id = ?", (deck["id"],))
         return {"geloescht": deck["name"]}
+
+
+def delete_deck(db: Database, deck_name: str, reason: str) -> dict:
+    """Löscht ein abgebautes Deck: die Deckliste samt Protokoll und den leeren Lagerort.
+
+    Voraussetzungen: Im Lagerort liegt kein Exemplar mehr, im Bereich Deck steht keine Karte mehr und auf der
+    Umsteck-Liste ist nichts mehr offen. Commander, Kandidaten, Notizen und geplante Tausche gehen mit.
+    """
+    with db.transaction() as con:
+        deck = _deck(con, deck_name)
+        if deck["location_id"] is None:
+            raise ChangeRejected(f"„{deck['name']}“ ist eine Deckidee. Lösch sie mit deckidee_loeschen.")
+        problems = []
+        copies = con.execute(
+            "SELECT COALESCE(SUM(quantity), 0) FROM entries WHERE location_id = ?", (deck["location_id"],)
+        ).fetchone()[0]
+        if copies:
+            problems.append(f"Im Lagerort liegen noch {copies} Exemplare. Sie müssen erst an einen anderen Lagerort.")
+        cards = con.execute(
+            "SELECT COALESCE(SUM(quantity), 0) FROM decklist_lines WHERE decklist_id = ? AND section = 'deck'",
+            (deck["id"],),
+        ).fetchone()[0]
+        if cards:
+            problems.append(f"In der Deckliste stehen noch {cards} Karten im Bereich Deck.")
+        moves = con.execute(
+            "SELECT COUNT(*) FROM moves WHERE decklist_id = ? AND done_at IS NULL", (deck["id"],)
+        ).fetchone()[0]
+        if moves:
+            problems.append(f"Auf der Umsteck-Liste sind noch {moves} Einträge offen.")
+        if problems:
+            raise ChangeRejected(f"„{deck['name']}“ lässt sich noch nicht löschen. " + " ".join(problems))
+        with journal.booking(con, AUTHOR, "Deck gelöscht", reason):
+            con.execute("DELETE FROM decklists WHERE id = ?", (deck["id"],))
+            con.execute("DELETE FROM locations WHERE id = ?", (deck["location_id"],))
+        return {"geloescht": deck["name"], "lagerort_geloescht": f"Deck: {deck['location_name']}"}
 
 
 # --- Hilfen ---

@@ -400,6 +400,16 @@ def register(server: MCPServer, db: Database) -> None:
         """Löscht eine Deckidee samt Protokoll. Gebaute Decks nicht. Nur nach Freigabe."""
         return changes.delete_idea(db, deck)
 
+    @writing("Deck löschen", destructive=True)
+    def deck_loeschen(deck: Deck, grund: Reason) -> dict:
+        """Löscht ein abgebautes Deck: Deckliste samt Notizen und Protokoll und den leeren Lagerort.
+
+        Geht nur, wenn kein Exemplar mehr im Lagerort liegt, der Bereich Deck leer ist (Commander und Kandidaten
+        dürfen bleiben) und auf der Umsteck-Liste nichts mehr offen ist. Sonst nennt die Antwort, was fehlt. Die
+        Karten verschiebt der Nutzer in App oder Weboberfläche. Nur nach Freigabe.
+        """
+        return changes.delete_deck(db, deck, grund)
+
     @writing("Deckliste kopieren")
     def deckliste_kopieren(deck: Deck, neuer_name: str, grund: Reason) -> dict:
         """Kopiert eine Deckliste als neue Deckidee, z. B. für eine Variante. Nur nach Freigabe."""

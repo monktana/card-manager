@@ -40,13 +40,14 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/`, `server/` und `web/`. Se
 - **Decklisten** verweisen auf Karten (Oracle), nicht auf Druckversionen. Bereiche: Commander, Deck, Kandidaten. Dazu je Zeile eine freie Kategorie und „als Proxy geplant“. Varianten sind Kopien.
 - **Tausch:** Bei gebauten Decks ändern sich Deckliste und Lagerort gemeinsam. Das neue Exemplar kommt nur aus Bulk oder „ohne Lagerort“, nie aus einem anderen Deck. Proxies sind erlaubt und im Vorschlag gekennzeichnet. Ein Tausch darf auch einseitig sein (nur rein oder nur raus), z. B. bei unvollständigen Decks. Die alte Karte geht in den Bulk, aus dem die neue kommt, ein Proxy nach *Proxies*, sonst in ein Ziel, nach dem Claude fragt (seit v3, siehe unten). Die Datenbank ändert sich sofort, die Umsteck-Liste in der App zeigt, was physisch noch zu tun ist.
 - **Geplanter Tausch:** Ist die neue Karte nicht frei, bleibt die alte im Deck. Er wird nie automatisch ausgeführt.
-- **Freigabe:** Claude schreibt erst nach Zustimmung des Nutzers im Chat. Zusätzlich stehen die schreibenden Werkzeuge in claude.ai auf „Immer fragen“ (nicht „Genehmigung erforderlich“, das überspringt der Auto-Modus). Claude ändert Lagerorte nur über einen Tausch.
+- **Freigabe:** Claude schreibt erst nach Zustimmung des Nutzers im Chat. Zusätzlich stehen die schreibenden Werkzeuge in claude.ai auf „Immer fragen“ (nicht „Genehmigung erforderlich“, das überspringt der Auto-Modus). Claude ändert Lagerorte nur über einen Tausch, außer beim Löschen eines abgebauten Decks.
 - **Inventur** (Deck mit „Ersetzen“ neu scannen): Der Scan gewinnt, die Deckliste wird angepasst und die Änderung protokolliert. Kandidaten und geplante Tausche bleiben.
 - **Deckliste folgt dem Lagerort (12.12.2026):** Auch Ergänzen, Verschieben und Bearbeiten in der App ändern die Deckliste eines gebauten Decks mit. Deckliste und Lagerort stimmen so immer überein.
 - **Wantlists** werden abgeleitet, nicht gespeichert.
 - **Notizen (12.12.2026):** Jede Deckliste hat freien Markdown-Text für Spielplan, Erfahrungen und Entscheidungen. Claude pflegt ihn mit `notizen_schreiben` (nach Freigabe, immer der ganze Text). Der vorige Stand bleibt in `note_versions`. Die App zeigt sie seit v2 im Deck-Detail, nur zum Lesen.
 - **Backup:** nächtliche Sicherung auf die Serverplatte (14 Tage) plus Hetzner-Server-Backups. Nicht auf ein angehängtes Volume, denn das ist in den Hetzner-Backups nicht enthalten.
 - **Deployment (19.12.2026):** Ein Push auf `main` deployt über Coolify sofort. Deshalb auf Branches entwickeln und erst nach Freigabe des Nutzers übernehmen. Vor einer Datenbankänderung sichert der Server beim Start selbst (ab 0.13.1), ohne Sicherung stellt er nicht um.
+- **Deck löschen (22.12.2026):** Ein gebautes Deck löscht nur Claude mit `deck_loeschen`, nach Freigabe. Voraussetzung: kein Exemplar mehr im Lagerort, keine Karte im Bereich Deck (Commander und Kandidaten dürfen bleiben) und nichts offen auf der Umsteck-Liste. Deckliste, Notizen, Protokoll und der leere Lagerort gehen mit, im Buchungsprotokoll steht „Deck gelöscht“.
 - **Unter Vorbehalt:** Tausch-Logik, Varianten und Änderungsprotokoll werden in der Praxis getestet und angepasst.
 
 **v1:** Server, Import, MCP-Werkzeuge (lesen und schreiben), App als Client, Umsteck-Liste, Mehrfach-Verschieben, neue Projektanweisungen. Der Managementchat entfällt. Decklisten ändert Claude, die App nur über den Lagerort (siehe oben).
@@ -73,7 +74,7 @@ Dieses Repo ist das Monorepo *card-manager* mit `app/`, `server/` und `web/`. Se
 - **Sammeländerung** nur im Web: viele verschiedene Änderungen vormerken, prüfen und zusammen buchen, alles oder nichts. Einträge lassen sich auch über eine eingefügte Liste markieren.
 - **Buchungsprotokoll:** Jede Änderung an Sammlung und Lagerorten wird mit Urheber (App, Web, Claude, Import) und Anzahl vorher → nachher protokolliert, unbegrenzt. Kein „Rückgängig“. Die App schickt zu Scan-Sitzungen jeden einzelnen Scan mit Uhrzeit und Quelle mit. Code, der Einträge oder Lagerorte ändert, muss in `journal.booking` laufen.
 
-**Stand und offene Punkte:** `docs/plan-v4.md`, Server 0.16.2. v1 bis v4 sind fertig, was danach noch offen ist, steht am Ende des Plans.
+**Stand und offene Punkte:** `docs/plan-v4.md`, Server 0.17.0. v1 bis v4 sind fertig, was danach noch offen ist, steht am Ende des Plans.
 
 **Nicht geplant:** Preisverlauf, Combos, Bracket-Prüfung, Starthand-Simulation, Handel, mehrere Nutzer, Zustand von Karten.
 

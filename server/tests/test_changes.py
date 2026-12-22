@@ -10,7 +10,7 @@ import pytest
 from conftest import call
 from mcp.server.mcpserver.exceptions import ToolError
 
-from card_manager import changes, queries
+from card_manager import bookings, changes, queries
 from card_manager import db as db_module
 from card_manager.changes import ChangeRejected, NeedsTarget, NewLine, NotFree, Swap
 from card_manager.db import Database
@@ -521,6 +521,62 @@ def test_nur_deckideen_lassen_sich_loeschen(db, swap):
         assert con.execute("SELECT COUNT(*) FROM changelog c LEFT JOIN decklists d ON d.id = c.decklist_id WHERE d.id IS NULL").fetchone()[0] == 0
 
 
+def abbauen(db, location_id):
+    """Verschiebt wie die App alle Exemplare eines Deck-Lagerorts nach Box 1."""
+    with db.transaction() as con:
+        ids = [tuple(r) for r in con.execute("SELECT id, quantity FROM entries WHERE location_id = ?", (location_id,))]
+    bookings.run(db, f"abbauen-{location_id}", "Verschoben", lambda b: bookings.move(b, ids, 2))
+
+
+def test_abgebautes_deck_loeschen(db):
+    changes.set_notes(db, "zwerge", "Plan", "x")
+    abbauen(db, 1)
+    assert lines(db, "zwerge") == {} and lines(db, "zwerge", "commander") == {"dain": 1}
+    result = changes.delete_deck(db, "zwerge", "Abgebaut")
+    assert result == {"geloescht": "zwerge", "lagerort_geloescht": "Deck: zwerge"}
+    assert "zwerge" not in [d["name"] for d in queries.list_decklists(db)]
+    assert where(db, "mountain") == {("Box 1", False): 7}
+    with db.transaction() as con:
+        assert con.execute("SELECT 1 FROM locations WHERE id = 1").fetchone() is None
+        for table in ("decklist_lines", "changelog", "note_versions", "swaps", "moves"):
+            assert con.execute(f"SELECT COUNT(*) FROM {table} WHERE decklist_id = 1").fetchone()[0] == 0
+        booking = con.execute("SELECT * FROM bookings ORDER BY id DESC").fetchone()
+        assert (booking["author"], booking["kind"], booking["reason"]) == ("Claude", "Deck gelöscht", "Abgebaut")
+        place = con.execute("SELECT * FROM booking_locations WHERE booking_id = ?", (booking["id"],)).fetchone()
+        assert (place["kind_before"], place["name_before"], place["kind_after"]) == ("deck", "zwerge", None)
+
+
+def test_deck_mit_karten_laesst_sich_nicht_loeschen(db):
+    before = dump(db)
+    with pytest.raises(ChangeRejected, match="5 Exemplare.*4 Karten im Bereich Deck"):
+        changes.delete_deck(db, "zwerge", "x")
+    with pytest.raises(ChangeRejected, match="Deckidee"):
+        changes.delete_deck(db, "idee", "x")
+    assert dump(db) == before
+
+
+def test_fehlende_karten_in_der_deckliste_verhindern_das_loeschen(db):
+    abbauen(db, 1)
+    with db.transaction() as con:
+        con.execute("""INSERT INTO decklist_lines (decklist_id, oracle_id, name, section, quantity)
+                       VALUES (1, 'fire', 'Fire // Ice', 'deck', 1)""")
+    with pytest.raises(ChangeRejected, match="Bereich Deck") as error:
+        changes.delete_deck(db, "zwerge", "x")
+    assert "Exemplare" not in str(error.value)
+
+
+def test_offene_umsteck_liste_verhindert_das_loeschen(db, swap):
+    swap("Mountain", None, target="Box 1", quantity=4)
+    with db.transaction() as con:
+        open_moves = [r[0] for r in con.execute("SELECT id FROM moves WHERE decklist_id = 1")]
+    assert open_moves
+    abbauen(db, 1)
+    with pytest.raises(ChangeRejected, match="Umsteck-Liste"):
+        changes.delete_deck(db, "zwerge", "x")
+    bookings.run(db, "abhaken", "Abgehakt", lambda b: bookings.check_off(b, open_moves))
+    changes.delete_deck(db, "zwerge", "x")
+
+
 def test_notizen_ersetzen_und_alten_stand_behalten(db):
     assert queries.read_decklist(db, "zwerge")["notizen"] == ""
     assert changes.set_notes(db, "zwerge", "  Plan: angreifen.  ", "Start")["geaendert"] is True
@@ -582,6 +638,8 @@ def test_uebrige_werkzeuge(server):
     assert call(server, "deckidee_loeschen", deck="Neu 2") == {"geloescht": "Neu 2"}
     assert call(server, "notizen_schreiben", deck="Neu", notizen="Idee", grund="Test")["geaendert"] is True
     assert len(call(server, "decklisten_auflisten")) == 4
+    with pytest.raises(ToolError, match="noch nicht löschen"):
+        call(server, "deck_loeschen", deck="zwerge", grund="Test")
 
 
 # --- Migration ---

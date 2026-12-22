@@ -1,6 +1,6 @@
 # Server
 
-MCP-Connector für Claude, API der App und Weboberfläche (gebaut aus `../web`). Claude kann Sammlung, Karten und Decklisten lesen und nach Freigabe Decks ändern (tauschen, Kandidaten, Kategorien, Commander, Deckideen).
+MCP-Connector für Claude, API der App und Weboberfläche (gebaut aus `../web`). Claude kann Sammlung, Karten und Decklisten lesen und nach Freigabe Decks ändern (tauschen, Kandidaten, Kategorien, Commander, Deckideen, abgebaute Decks löschen).
 
 ## Entwickeln
 

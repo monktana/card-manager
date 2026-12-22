@@ -111,6 +111,8 @@ Zuerst und einzeln live, weil jede Buchung davor verloren ist.
   - Nebenbei behoben, in App und Web: „steckt in …“ zeigte `Deck: <technischer Name>` statt des Anzeigenamens.
 - **Phase 19 Server 0.16.2:** fertig, live seit 20.12.2026. README des Servers, `DESIGN.md` mit dem Abschnitt *Weboberfläche*, `PRODUCT.md`, `CLAUDE.md` und die MCP-Instruktionen. Claude kennt jetzt die Weboberfläche und gibt für viele Korrekturen eine Liste zum Einfügen aus.
 
+- **Server 0.17.0 (22.12.2026):** Werkzeug `deck_loeschen` für abgebaute Decks, siehe `CLAUDE.md`.
+
 ## Danach offen
 
 - 26 Verdachtsfälle aus `docs/korrekturen-2026-12-19.md`, der Nutzer prüft sie an den echten Karten.
